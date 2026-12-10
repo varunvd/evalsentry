@@ -34,12 +34,14 @@ class FakeProvider:
     peak_in_flight: int = 0
 
     async def complete(self, request: CompletionRequest) -> CompletionResponse:
+        # Number the call when it starts: other calls may start during the await.
+        number = len(self.calls)
         self.calls.append(request)
         self.in_flight += 1
         self.peak_in_flight = max(self.peak_in_flight, self.in_flight)
         try:
             await asyncio.sleep(self.delay_s)
-            outcome = self.script(request, len(self.calls) - 1)
+            outcome = self.script(request, number)
         finally:
             self.in_flight -= 1
         if isinstance(outcome, ProviderError):
