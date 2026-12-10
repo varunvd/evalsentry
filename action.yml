@@ -1,0 +1,165 @@
+name: evalsentry
+description: Catches LLM quality regressions in pull requests, before your users do.
+author: varunvd
+branding:
+  icon: shield
+  color: green
+
+inputs:
+  config:
+    description: Path to evalsentry.yaml, relative to working-directory.
+    default: evalsentry.yaml
+  working-directory:
+    description: Directory to run in.
+    default: .
+  offline:
+    description: >
+      "true" to use only recorded responses from the committed cache (no API key needed;
+      fails if a response is missing). "false" to call the model for anything not cached.
+    default: "false"
+  run-args:
+    description: Extra arguments for `evalsentry run`, e.g. "--suite angry --repeats 10".
+    default: ""
+  comment:
+    description: Post (or update) a comment on the pull request with the results.
+    default: "true"
+  github-token:
+    description: Token used to comment on the pull request.
+    default: ${{ github.token }}
+  python-version:
+    description: Python version to run evalsentry with.
+    default: "3.12"
+  package:
+    description: >
+      What to install. Defaults to the version of evalsentry this action was taken from;
+      set e.g. "evalsentry==0.1.0" to install from PyPI instead.
+    default: ""
+
+outputs:
+  passed:
+    description: '"true" if no regression was found.'
+    value: ${{ steps.compare.outputs.passed }}
+  comment-file:
+    description: Path to the Markdown written for the PR comment.
+    value: ${{ steps.comment.outputs.comment-file }}
+
+runs:
+  using: composite
+  steps:
+    - name: Set up uv
+      uses: astral-sh/setup-uv@v6
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Install evalsentry
+      shell: bash
+      env:
+        PACKAGE: ${{ inputs.package }}
+        ACTION_PATH: ${{ github.action_path }}
+      run: |
+        venv="$RUNNER_TEMP/evalsentry-venv"
+        uv venv --quiet "$venv"
+        uv pip install --quiet --python "$venv" "${PACKAGE:-$ACTION_PATH}"
+        echo "$venv/bin" >> "$GITHUB_PATH"
+
+    - name: Run evals
+      id: run
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        CONFIG: ${{ inputs.config }}
+        RUN_ARGS: ${{ inputs.run-args }}
+        EVALSENTRY_OFFLINE: ${{ inputs.offline == 'true' && '1' || '' }}
+      run: |
+        set +e
+        # shellcheck disable=SC2086 # RUN_ARGS is a list of arguments on purpose
+        evalsentry run --config "$CONFIG" $RUN_ARGS
+        echo "exit-code=$?" >> "$GITHUB_OUTPUT"
+
+    - name: Compare with baseline
+      id: compare
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        CONFIG: ${{ inputs.config }}
+      run: |
+        set +e
+        evalsentry compare --config "$CONFIG"
+        code=$?
+        echo "exit-code=$code" >> "$GITHUB_OUTPUT"
+        echo "passed=$([ "$code" = 0 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+        exit 0
+
+    - name: Write HTML report
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        CONFIG: ${{ inputs.config }}
+      run: evalsentry report --config "$CONFIG" --output "$RUNNER_TEMP/evalsentry/report.html" || true
+
+    - name: Upload report
+      id: upload
+      uses: actions/upload-artifact@v4
+      with:
+        name: evalsentry-report
+        path: |
+          ${{ runner.temp }}/evalsentry/report.html
+          ${{ inputs.working-directory }}/.evalsentry/runs/latest.json
+          ${{ inputs.working-directory }}/.evalsentry/runs/comparison.json
+          ${{ inputs.working-directory }}/.evalsentry/calls.jsonl
+        if-no-files-found: ignore
+
+    - name: Write PR comment
+      id: comment
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        CONFIG: ${{ inputs.config }}
+        REPORT_URL: ${{ steps.upload.outputs.artifact-url }}
+      run: |
+        comment="$RUNNER_TEMP/evalsentry/comment.md"
+        evalsentry report --config "$CONFIG" --output "$RUNNER_TEMP/evalsentry/report.html" \
+          --markdown "$comment" ${REPORT_URL:+--report-url "$REPORT_URL"} || true
+        if [ -f "$comment" ]; then
+          echo "comment-file=$comment" >> "$GITHUB_OUTPUT"
+          cat "$comment" >> "$GITHUB_STEP_SUMMARY"
+        fi
+
+    - name: Comment on the pull request
+      if: inputs.comment == 'true' && github.event.pull_request.number
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        PR: ${{ github.event.pull_request.number }}
+        REPO: ${{ github.repository }}
+        COMMENT: ${{ steps.comment.outputs.comment-file }}
+      run: |
+        [ -f "$COMMENT" ] || { echo "No comment to post."; exit 0; }
+        # Update the previous evalsentry comment if there is one, so a PR has one
+        # comment that always shows the latest result.
+        id=$(gh api "repos/$REPO/issues/$PR/comments" --paginate \
+          --jq '.[] | select(.body | startswith("<!-- evalsentry -->")) | .id' | tail -n 1)
+        if [ -n "$id" ]; then
+          gh api -X PATCH "repos/$REPO/issues/comments/$id" -F "body=@$COMMENT" > /dev/null \
+            || echo "::warning::Could not update the PR comment (fork PRs have a read-only token)."
+        else
+          gh api "repos/$REPO/issues/$PR/comments" -F "body=@$COMMENT" > /dev/null \
+            || echo "::warning::Could not comment on the PR (fork PRs have a read-only token)."
+        fi
+
+    - name: Gate
+      shell: bash
+      env:
+        RUN_CODE: ${{ steps.run.outputs.exit-code }}
+        COMPARE_CODE: ${{ steps.compare.outputs.exit-code }}
+      run: |
+        if [ "$COMPARE_CODE" = 0 ]; then
+          echo "evalsentry: no regression."
+          exit 0
+        fi
+        case "$COMPARE_CODE" in
+          1) echo "::error title=evalsentry::Quality, cost or latency regressed. See the PR comment or the job summary." ;;
+          3) echo "::error title=evalsentry::Incomplete run (run exit code $RUN_CODE): some samples have no score." ;;
+          *) echo "::error title=evalsentry::evalsentry failed (exit code $COMPARE_CODE). See the logs above." ;;
+        esac
+        exit 1

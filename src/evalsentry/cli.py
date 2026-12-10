@@ -21,10 +21,12 @@ from rich.table import Table
 from evalsentry import __version__
 from evalsentry.agreement import check_agreement, load_labels
 from evalsentry.cases import load_suites
-from evalsentry.compare import compare_runs
+from evalsentry.compare import Report, compare_runs
 from evalsentry.config import DEFAULT_CONFIG_NAME, Config, load_config
 from evalsentry.errors import EvalsentryError
 from evalsentry.judge import make_judge
+from evalsentry.report.html import render_html
+from evalsentry.report.markdown import render_markdown
 from evalsentry.report.terminal import agreement_view, comparison_view
 from evalsentry.results import RunResult
 from evalsentry.runner import ProgressFn, RunSettings, run_matrix
@@ -231,6 +233,20 @@ def _latest_run(cfg: Config) -> Path:
     return cfg.resolve(cfg.run.output_dir) / "latest.json"
 
 
+MarkdownOption = Annotated[
+    Path | None,
+    typer.Option("--markdown", help="Also write the PR-comment Markdown to this file."),
+]
+ReportUrlOption = Annotated[
+    str | None, typer.Option("--report-url", help="Link to the HTML report, for the comment.")
+]
+
+
+def _compare(cfg: Config, current: RunResult, base: RunResult) -> Report:
+    trusted = current.judge_agreement.trusted_scorers if current.judge_agreement else frozenset()
+    return compare_runs(current, base, cfg.thresholds, trusted_judges=trusted)
+
+
 RunOption = Annotated[
     Path | None,
     typer.Option("--run", "-r", help="Results file to use. Default: the latest run."),
@@ -249,18 +265,20 @@ def compare(
         Path | None,
         typer.Option("--output", "-o", help="Where to write the comparison JSON."),
     ] = None,
+    markdown: MarkdownOption = None,
+    report_url: ReportUrlOption = None,
 ) -> None:
     """Compare a run with the baseline. Exits 1 if quality, cost or speed regressed."""
     try:
         cfg = load_config(config)
         current = RunResult.load(run_file or _latest_run(cfg))
         base = RunResult.load(baseline or cfg.resolve(cfg.baseline))
-        trusted = (
-            current.judge_agreement.trusted_scorers if current.judge_agreement else frozenset()
-        )
-        report = compare_runs(current, base, cfg.thresholds, trusted_judges=trusted)
+        report = _compare(cfg, current, base)
     except EvalsentryError as e:
         raise _fail(e) from e
+    if markdown is not None:
+        markdown.parent.mkdir(parents=True, exist_ok=True)
+        markdown.write_text(render_markdown(report, current, report_url=report_url), "utf-8")
 
     out = output or cfg.resolve(cfg.run.output_dir) / "comparison.json"
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -329,3 +347,43 @@ def judge_check(
     out.write_text(report.model_dump_json(indent=2) + "\n", encoding="utf-8")
     Console().print(agreement_view(report, details=True))
     console.print(f"Judge agreement: {out}")
+
+
+@app.command()
+def report(
+    config: ConfigOption = Path(DEFAULT_CONFIG_NAME),
+    run_file: RunOption = None,
+    baseline: Annotated[
+        Path | None,
+        typer.Option(
+            "--baseline",
+            "-b",
+            help="Baseline to compare with. Default: the config's, if it exists.",
+        ),
+    ] = None,
+    output: Annotated[
+        Path, typer.Option("--output", "-o", help="Where to write the HTML report.")
+    ] = Path("evalsentry-report.html"),
+    markdown: MarkdownOption = None,
+    report_url: ReportUrlOption = None,
+) -> None:
+    """Write the HTML report: every case, every sample's output, every scorer's reason."""
+    try:
+        cfg = load_config(config)
+        current = RunResult.load(run_file or _latest_run(cfg))
+        base_path = baseline or cfg.resolve(cfg.baseline)
+        base = RunResult.load(base_path) if baseline or base_path.exists() else None
+        comparison = _compare(cfg, current, base) if base else None
+    except EvalsentryError as e:
+        raise _fail(e) from e
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(render_html(current, comparison, base), encoding="utf-8")
+    console.print(f"HTML report: {output}")
+    if markdown is not None:
+        if comparison is None:
+            console.print("[yellow]No baseline, so no PR comment was written.[/yellow]")
+        else:
+            markdown.parent.mkdir(parents=True, exist_ok=True)
+            text = render_markdown(comparison, current, report_url=report_url)
+            markdown.write_text(text, encoding="utf-8")
+            console.print(f"PR comment: {markdown}")

@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>evalsentry report · {{ run.run_id }}</title>
+<style>
+:root {
+  --bg: #f7f7f5; --panel: #ffffff; --ink: #1d1d1b; --muted: #6b6b66; --line: #e3e2dd;
+  --code: #f1f0ec; --red: #b42318; --red-bg: #fdecea; --green: #1a7f37; --green-bg: #e6f4ea;
+  --amber: #8a5a00; --amber-bg: #fff4d6; --blue: #1f5fbf; --blue-bg: #e8f0fc;
+  --grey-bg: #efefec; --radius: 8px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141413; --panel: #1d1d1b; --ink: #ecebe6; --muted: #a3a29b; --line: #34332f;
+    --code: #262623; --red: #ff8a80; --red-bg: #3a1d1a; --green: #7ee2a0; --green-bg: #17301f;
+    --amber: #ffd27a; --amber-bg: #3a2f14; --blue: #9cc2ff; --blue-bg: #1a2a44; --grey-bg: #2a2a27;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+  font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif; }
+main { max-width: 1120px; margin: 0 auto; padding: 32px 24px 80px; }
+h1 { font-size: 24px; margin: 0 0 4px; letter-spacing: -0.01em; }
+h2 { font-size: 18px; margin: 40px 0 12px; }
+h3 { font-size: 15px; margin: 20px 0 8px; }
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+code, pre { font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+code { background: var(--code); padding: 1px 5px; border-radius: 4px; }
+pre { background: var(--code); padding: 10px 12px; border-radius: 6px; margin: 0;
+  white-space: pre-wrap; word-break: break-word; max-height: 340px; overflow: auto; }
+.banner { border-radius: var(--radius); padding: 16px 20px; margin: 20px 0 8px; }
+.banner.fail { background: var(--red-bg); color: var(--red); }
+.banner.pass { background: var(--green-bg); color: var(--green); }
+.banner.none { background: var(--grey-bg); }
+.banner strong { font-size: 17px; }
+.banner ul { margin: 8px 0 0; padding-left: 20px; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); font-weight: 600; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+tr.total td { font-weight: 600; border-top: 2px solid var(--line); }
+.badge { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px;
+  font-weight: 600; white-space: nowrap; }
+.b-regressed, .b-worse, .b-fail { background: var(--red-bg); color: var(--red); }
+.b-improved, .b-better, .b-pass { background: var(--green-bg); color: var(--green); }
+.b-inconclusive, .b-noise { background: var(--amber-bg); color: var(--amber); }
+.b-new, .b-removed { background: var(--blue-bg); color: var(--blue); }
+.b-unchanged, .b-same, .b-none, .b-skip, .b-no-data { background: var(--grey-bg); color: var(--muted); }
+.b-unscored, .b-too-few-samples, .b-error { background: var(--amber-bg); color: var(--amber); }
+.meta { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 6px; }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 16px; }
+.filters button { border: 1px solid var(--line); background: var(--panel); color: var(--ink);
+  border-radius: 999px; padding: 4px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+.filters button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+details.case { margin-bottom: 8px; }
+details.case > summary { list-style: none; cursor: pointer; padding: 12px 16px;
+  display: grid; grid-template-columns: 1fr 150px 100px 130px; gap: 16px; align-items: center; }
+details.case > summary > span:nth-child(n+2) { text-align: right; }
+details.case > summary > .badge { justify-self: end; }
+details.case > summary::-webkit-details-marker { display: none; }
+details.case > summary .id { font-weight: 600; }
+details.case[open] > summary { border-bottom: 1px solid var(--line); }
+.case-body { padding: 16px; display: grid; gap: 16px; }
+.io { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.label { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted);
+  font-weight: 600; margin-bottom: 6px; }
+.samples { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+.sample { border: 1px solid var(--line); border-radius: 6px; padding: 12px; }
+.sample.failed { border-color: var(--red); }
+.sample header { display: flex; justify-content: space-between; align-items: center;
+  gap: 8px; margin-bottom: 8px; font-size: 13px; }
+.sample table td, .sample table th { padding: 4px 6px; font-size: 13px; }
+.reason { color: var(--muted); }
+.hidden { display: none; }
+@media (max-width: 720px) { .io { grid-template-columns: 1fr; }
+  details.case > summary { grid-template-columns: 1fr auto; }
+  details.case > summary > span:nth-child(2), details.case > summary > span:nth-child(3) { display: none; } }
+</style>
+</head>
+<body>
+<main>
+<h1>evalsentry report</h1>
+<div class="meta muted small">
+  <span>Run <code>{{ run.run_id }}</code></span>
+  <span>{{ run.created_at.strftime("%Y-%m-%d %H:%M UTC") }}</span>
+  {% if run.git_commit %}<span>Commit <code>{{ run.git_commit[:7] }}</code></span>{% endif %}
+  <span>{{ run.repeats }} samples per case</span>
+  <span>{{ run.totals.calls }} model calls ({{ run.totals.cache_hits }} cached), ${{ "%.4f"|format(run.totals.spent_usd) }} spent</span>
+  {% if run.judge_model %}<span>Judge <code>{{ run.judge_model }}</code></span>{% endif %}
+</div>
+
+{% for section in sections %}
+{% set comp = section.comparison %}
+{% if sections|length > 1 %}<h2>{{ section.variant.label }}</h2>{% endif %}
+{% if comp %}
+<div class="banner {{ 'pass' if comp.passed else 'fail' }}">
+  <strong>{{ "No regression beyond the noise" if comp.passed else "Regression: this change should not merge" }}</strong>
+  <div class="small">{{ section.variant.label }} compared with baseline {{ comp.baseline_variant.label }}{% if comp.prompt_changed %} · prompt changed{% endif %}</div>
+  {% if comp.failures %}<ul>{% for f in comp.failures %}<li>{{ f }}</li>{% endfor %}</ul>{% endif %}
+</div>
+{% if comp.excluded_judges %}
+<p class="small muted">Advisory, not gating (the judge has not been shown to agree with people): {{ comp.excluded_judges|join(", ") }}</p>
+{% endif %}
+
+<h2>Suites</h2>
+<div class="panel">
+<table>
+<thead><tr><th>Suite</th><th class="num">Cases</th><th class="num">Baseline</th><th class="num">Now</th>
+<th class="num">Change</th><th class="num">{{ "%.0f"|format(comp.thresholds.confidence * 100) }}% interval</th>
+<th class="num">Pass rate</th><th class="num">Cost / sample</th><th class="num">Latency</th><th>Verdict</th></tr></thead>
+<tbody>
+{% for g in comp.suites + [comp.overall] %}
+<tr class="{{ 'total' if loop.last }}">
+  <td>{{ "All cases" if loop.last else g.name }}</td>
+  <td class="num">{{ g.compared }}{% if g.compared != g.cases %}/{{ g.cases }}{% endif %}</td>
+  <td class="num">{{ g.baseline_mean|pct }}</td>
+  <td class="num">{{ g.current_mean|pct }}</td>
+  <td class="num">{{ g.change.value|pts if g.change else "–" }}</td>
+  <td class="num">{% if g.change %}{{ g.change.low|pts }} … {{ g.change.high|pts }}{% else %}–{% endif %}</td>
+  <td class="num">{{ g.baseline_pass_rate|pct }} → {{ g.current_pass_rate|pct }}</td>
+  <td class="num">{% if g.cost %}{{ g.cost.current_median|usd }}{% if g.cost.change %} ({{ "%+.0f"|format(g.cost.change.value * 100) }}%){% endif %}{% else %}–{% endif %}</td>
+  <td class="num">{% if g.latency %}{{ g.latency.current_median|ms }}{% if g.latency.change %} ({{ "%+.0f"|format(g.latency.change.value * 100) }}%){% endif %}{% else %}–{% endif %}</td>
+  <td><span class="badge b-{{ g.verdict|replace(' ', '-') }}">{{ g.verdict }}</span></td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+<p class="small muted">A suite has <b>regressed</b> only when its whole interval is below −{{ "%g"|format(comp.thresholds.min_effect * 100) }} points: the drop is larger than the run-to-run noise and large enough to matter. <b>Inconclusive</b> means the data cannot tell; more samples per case would.</p>
+{% else %}
+<div class="banner none"><strong>No baseline comparison</strong><div class="small">Results of this run only. Save a baseline with <code>evalsentry baseline update</code>.</div></div>
+{% endif %}
+
+{% if loop.first and run.judge_agreement %}
+{% set ag = run.judge_agreement %}
+<h2>Judge check</h2>
+<p class="small muted">The judge ({{ ag.judge_model }}) graded answers that people had labelled pass or fail. A rubric's judge scores gate only with at least {{ ag.min_examples }} examples and Cohen's κ ≥ {{ "%.2f"|format(ag.min_agreement) }}.</p>
+<div class="panel">
+<table>
+<thead><tr><th>Rubric</th><th class="num">Examples</th><th class="num">Agreement</th><th class="num">κ</th><th class="num">Too lenient</th><th class="num">Too strict</th><th>Gates?</th></tr></thead>
+<tbody>
+{% for r in ag.rubrics %}
+<tr><td>{{ r.rubric }}</td><td class="num">{{ r.scored }}</td><td class="num">{{ r.agreement|pct }}</td>
+<td class="num">{{ "–" if r.kappa is none else "%.2f"|format(r.kappa) }}</td>
+<td class="num">{{ r.judge_too_lenient }}</td><td class="num">{{ r.judge_too_strict }}</td>
+<td>{% if r.trusted %}<span class="badge b-pass">yes</span>{% else %}<span class="badge b-noise">no</span> <span class="small muted">{{ r.reason }}</span>{% endif %}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% set wrong = ag.examples|selectattr("agree", "false")|list %}
+{% if wrong %}
+<details class="panel" style="margin-top:8px"><summary style="padding:10px 16px;cursor:pointer">{{ wrong|length }} disagreement(s) with people</summary>
+<table>
+{% for v in wrong %}<tr><td><code>{{ v.id }}</code></td><td>People: <b>{{ "pass" if v.human_pass else "fail" }}</b>{% if v.note %}<div class="small muted">{{ v.note }}</div>{% endif %}</td><td class="small">Judge: {{ v.judge_reason }}</td></tr>{% endfor %}
+</table>
+</details>
+{% endif %}
+{% endif %}
+
+<h2>Cases</h2>
+{% set counts = section.counts %}
+<div class="filters" data-section="{{ loop.index }}">
+  <button type="button" data-filter="all" aria-pressed="true">All {{ section.cases|length }}</button>
+  {% for v in ["worse", "better", "noise", "new", "removed", "too few samples", "unscored"] %}
+  {% if counts.get(v) %}<button type="button" data-filter="{{ v }}" aria-pressed="false">{{ v|capitalize }} {{ counts[v] }}</button>{% endif %}
+  {% endfor %}
+  <button type="button" data-filter="failing" aria-pressed="false">With failing samples {{ section.cases|selectattr("failing")|list|length }}</button>
+</div>
+
+<div class="cases" data-section="{{ loop.index }}">
+{% for cv in section.cases %}
+{% set c = cv.case %}
+<details class="case panel" data-verdict="{{ cv.verdict }}" data-failing="{{ 'yes' if cv.failing else 'no' }}">
+<summary>
+  <span><span class="id">{{ c.case_id }}</span> <span class="muted small">· {{ c.suite }}</span>{% if c.description %}<div class="small muted">{{ c.description }}</div>{% endif %}</span>
+  <span class="small muted num">{% if cv.comparison %}{{ cv.comparison.baseline_mean|pct }} → {% endif %}{{ c.mean_score|pct }}</span>
+  <span class="small num">pass {{ c.pass_rate|pct }}</span>
+  {% if cv.comparison %}<span class="badge b-{{ cv.verdict|replace(' ', '-') }}">{{ cv.verdict }}</span>{% else %}<span></span>{% endif %}
+</summary>
+<div class="case-body">
+  <div class="io">
+    <div><div class="label">Input</div><pre>{{ c.input|pretty }}</pre></div>
+    <div><div class="label">Expected</div><pre>{{ c.expected|pretty if c.expected is not none else "—" }}</pre></div>
+  </div>
+  <div>
+    <div class="label">Samples ({{ section.variant.label }})</div>
+    <div class="samples">
+    {% for sv in cv.samples %}{% set s = sv.sample %}
+      <div class="sample {{ 'failed' if s.passed is false or s.error }}">
+        <header>
+          <span><b>#{{ s.sample + 1 }}</b>
+          {% if s.error %}<span class="badge b-error">error</span>{% elif s.passed %}<span class="badge b-pass">pass</span>{% else %}<span class="badge b-fail">fail</span>{% endif %}
+          {% if s.score is not none %}<span class="muted">score {{ s.score|pct }}</span>{% endif %}</span>
+          <span class="muted">{{ s.latency_ms|ms }} · {{ s.cost_usd|usd }}{% if s.cached %} · cached{% endif %}</span>
+        </header>
+        {% if s.error %}<pre>{{ s.error }}</pre>{% else %}<pre>{{ sv.output }}</pre>
+        <table>
+        {% for r in s.scores %}
+          <tr><td>{% if r.skipped and r.weight == 0 %}<span class="badge b-skip">n/a</span>{% elif r.passed %}<span class="badge b-pass">✓</span>{% else %}<span class="badge b-fail">✗</span>{% endif %}</td>
+          <td><code>{{ r.scorer }}</code>{% if r.weight == 0 and not r.skipped %} <span class="small muted">(not in score)</span>{% endif %}{% if r.scorer in (comp.excluded_judges if comp else []) %} <span class="small muted">(advisory)</span>{% endif %}<div class="reason small">{{ r.reason }}</div></td></tr>
+        {% endfor %}
+        </table>
+        {% endif %}
+      </div>
+    {% endfor %}
+    </div>
+  </div>
+  {% if cv.baseline %}
+  <details>
+    <summary class="small" style="cursor:pointer">Baseline samples ({{ comp.baseline_variant.label }})</summary>
+    <div class="samples" style="margin-top:10px">
+    {% for sv in cv.baseline %}{% set s = sv.sample %}
+      <div class="sample">
+        <header><span><b>#{{ s.sample + 1 }}</b> {% if s.passed %}<span class="badge b-pass">pass</span>{% elif s.error %}<span class="badge b-error">error</span>{% else %}<span class="badge b-fail">fail</span>{% endif %}</span></header>
+        <pre>{{ sv.output if not s.error else s.error }}</pre>
+        {% for r in s.scores if not r.passed and not r.skipped %}<div class="reason small">✗ <code>{{ r.scorer }}</code>: {{ r.reason }}</div>{% endfor %}
+      </div>
+    {% endfor %}
+    </div>
+  </details>
+  {% endif %}
+</div>
+</details>
+{% endfor %}
+</div>
+{% endfor %}
+
+<p class="small muted" style="margin-top:40px">Generated by evalsentry {{ version }}.</p>
+</main>
+<script>
+document.querySelectorAll(".filters").forEach(function (bar) {
+  var list = document.querySelector('.cases[data-section="' + bar.dataset.section + '"]');
+  bar.addEventListener("click", function (event) {
+    var button = event.target.closest("button");
+    if (!button) return;
+    bar.querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", b === button); });
+    var f = button.dataset.filter;
+    list.querySelectorAll("details.case").forEach(function (card) {
+      var show = f === "all" || (f === "failing" ? card.dataset.failing === "yes" : card.dataset.verdict === f);
+      card.classList.toggle("hidden", !show);
+    });
+  });
+});
+</script>
+</body>
+</html>

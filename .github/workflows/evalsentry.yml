@@ -1,0 +1,36 @@
+# Runs evalsentry on the demo whenever a pull request changes its prompts or eval cases.
+#
+# The demo replays responses recorded in demo/.evalsentry/cache, so this needs no
+# API key. In your own project, drop `offline` and add your key as a secret:
+#
+#   env:
+#     ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+name: evalsentry
+
+on:
+  pull_request:
+    paths:
+      - "demo/prompts/**"
+      - "demo/evals/**"
+      - "demo/evalsentry.yaml"
+      - "demo/evalsentry.baseline.json"
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: evalsentry-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  evals:
+    name: LLM quality gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./
+        with:
+          working-directory: demo
+          offline: "true"

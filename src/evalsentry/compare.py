@@ -87,6 +87,8 @@ class GroupComparison(BaseModel):
     baseline_mean: float | None = None
     current_mean: float | None = None
     change: Interval | None = None
+    baseline_pass_rate: float | None = None
+    current_pass_rate: float | None = None
     cost: MetricChange | None = None
     latency: MetricChange | None = None
 
@@ -201,6 +203,8 @@ def _group(
         baseline_mean=_mean([sum(b) / len(b) for b, _ in scored]),
         current_mean=_mean([sum(c) / len(c) for _, c in scored]),
         change=Interval.of(est),
+        baseline_pass_rate=_mean([r for b, _ in pairs if (r := b.pass_rate) is not None]),
+        current_pass_rate=_mean([r for _, c in pairs if (r := c.pass_rate) is not None]),
         cost=_metric("cost", pairs, th.max_cost_increase, th),
         latency=_metric("latency", pairs, th.max_latency_increase, th),
     )
