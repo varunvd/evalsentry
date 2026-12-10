@@ -1,23 +1,41 @@
-"""The `evalsentry` command."""
+"""The `evalsentry` command.
+
+Exit codes: 0 success, 1 a regression was found (from `compare`), 2 a usage or
+configuration error, 3 the run was incomplete (some calls failed or, offline,
+had no recorded response).
+"""
 
 from __future__ import annotations
 
+import asyncio
+import shutil
 from collections import Counter
 from pathlib import Path
 from typing import Annotated
 
 import typer
+from rich.console import Console
+from rich.progress import BarColumn, MofNCompleteColumn, Progress, TextColumn, TimeElapsedColumn
+from rich.table import Table
 
 from evalsentry import __version__
 from evalsentry.cases import load_suites
-from evalsentry.config import DEFAULT_CONFIG_NAME, load_config
+from evalsentry.config import DEFAULT_CONFIG_NAME, Config, load_config
 from evalsentry.errors import EvalsentryError
+from evalsentry.results import RunResult
+from evalsentry.runner import RunSettings, run_matrix
+from evalsentry.session import make_gateway, select_cases, select_targets
+
+EXIT_REGRESSION = 1
+EXIT_USAGE = 2
+EXIT_INCOMPLETE = 3
 
 app = typer.Typer(
     help="Catches LLM quality regressions in pull requests, before your users do.",
     no_args_is_help=True,
     add_completion=False,
 )
+console = Console(stderr=True)
 
 ConfigOption = Annotated[
     Path,
@@ -26,8 +44,8 @@ ConfigOption = Annotated[
 
 
 def _fail(err: EvalsentryError) -> typer.Exit:
-    typer.secho(f"error: {err}", fg=typer.colors.RED, err=True)
-    return typer.Exit(code=2)
+    console.print(f"[red]error:[/red] {err}", highlight=False)
+    return typer.Exit(code=EXIT_USAGE)
 
 
 def _version(value: bool) -> None:
@@ -61,3 +79,126 @@ def validate(config: ConfigOption = Path(DEFAULT_CONFIG_NAME)) -> None:
         summary = ", ".join(f"{n} {k}" for k, n in sorted(kinds.items()))
         typer.echo(f"  {suite.name}: {len(suite.cases)} cases ({summary})")
     typer.secho(f"OK: {total} cases in {len(suites)} suites", fg=typer.colors.GREEN)
+
+
+def _fmt_pct(value: float | None) -> str:
+    return "–" if value is None else f"{value * 100:.1f}%"
+
+
+def _summary_table(result: RunResult) -> Table:
+    table = Table(title=f"Run {result.run_id}", title_justify="left")
+    for col in ("Variant", "Suite", "Cases", "Score", "Pass rate", "Cost / case", "Latency"):
+        table.add_column(col, justify="left" if col in ("Variant", "Suite") else "right")
+    for variant in result.variants:
+        cases = result.cases_for(variant)
+        for suite in sorted({c.suite for c in cases}):
+            in_suite = [c for c in cases if c.suite == suite]
+            scores = [s for c in in_suite for s in c.scores]
+            passes = [p for c in in_suite if (p := c.pass_rate) is not None]
+            costs = [x for c in in_suite if (x := c.median_cost) is not None]
+            lats = [x for c in in_suite if (x := c.median_latency) is not None]
+            table.add_row(
+                variant.label,
+                suite,
+                str(len(in_suite)),
+                _fmt_pct(sum(scores) / len(scores) if scores else None),
+                _fmt_pct(sum(passes) / len(passes) if passes else None),
+                f"${sum(costs) / len(costs):.5f}" if costs else "–",
+                f"{sum(lats) / len(lats):.0f} ms" if lats else "–",
+            )
+    return table
+
+
+def _execute(
+    cfg: Config,
+    prompts: list[str],
+    models: list[str],
+    suites: list[str],
+    cases: list[str],
+    repeats: int | None,
+    offline: bool,
+) -> RunResult:
+    targets = select_targets(cfg, prompts, models)
+    chosen = select_cases(load_suites(cfg), suites, cases)
+    settings = RunSettings(
+        repeats=repeats or cfg.run.repeats,
+        max_tokens=cfg.provider.max_tokens,
+        effort=cfg.provider.effort,
+    )
+    gateway = make_gateway(cfg, provider_name=cfg.provider.name, offline=offline)
+    total = len(targets) * len(chosen) * settings.repeats
+    console.print(
+        f"Running {len(chosen)} cases × {settings.repeats} samples × {len(targets)} variant(s) "
+        f"= {total} samples" + (" [dim](offline: cached responses only)[/dim]" if offline else "")
+    )
+    with Progress(
+        TextColumn("[progress.description]{task.description}"),
+        BarColumn(),
+        MofNCompleteColumn(),
+        TimeElapsedColumn(),
+        console=console,
+        transient=True,
+    ) as bar:
+        task = bar.add_task("samples", total=total)
+        return asyncio.run(
+            run_matrix(
+                targets=targets,
+                cases=chosen,
+                settings=settings,
+                gateway=gateway,
+                progress=lambda done, _: bar.update(task, completed=done),
+                root=cfg.root,
+            )
+        )
+
+
+@app.command()
+def run(
+    config: ConfigOption = Path(DEFAULT_CONFIG_NAME),
+    prompt: Annotated[
+        list[str] | None, typer.Option("--prompt", "-p", help="Prompt version(s) to run.")
+    ] = None,
+    model: Annotated[list[str] | None, typer.Option("--model", "-m", help="Model(s).")] = None,
+    suite: Annotated[list[str] | None, typer.Option("--suite", "-s", help="Suite(s).")] = None,
+    case: Annotated[list[str] | None, typer.Option("--case", help="Case id(s).")] = None,
+    repeats: Annotated[
+        int | None, typer.Option("--repeats", "-n", min=1, help="Samples per case.")
+    ] = None,
+    offline: Annotated[
+        bool,
+        typer.Option(
+            "--offline",
+            envvar="EVALSENTRY_OFFLINE",
+            help="Use cached responses only; never call the API.",
+        ),
+    ] = False,
+    output: Annotated[
+        Path | None, typer.Option("--output", "-o", help="Where to write the results JSON.")
+    ] = None,
+) -> None:
+    """Run the evals: every chosen prompt × model × case, several samples each."""
+    try:
+        cfg = load_config(config)
+        result = _execute(cfg, prompt or [], model or [], suite or [], case or [], repeats, offline)
+    except EvalsentryError as e:
+        raise _fail(e) from e
+
+    runs_dir = cfg.resolve(cfg.run.output_dir)
+    path = result.save(output or runs_dir / f"{result.run_id}.json")
+    latest = runs_dir / "latest.json"
+    if path.resolve() != latest.resolve():
+        latest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(path, latest)
+
+    Console().print(_summary_table(result))
+    t = result.totals
+    console.print(
+        f"{t.calls} model calls, {t.cache_hits} from cache, ${t.spent_usd:.4f} spent. "
+        f"Results: {path}"
+    )
+    if not result.complete:
+        console.print(
+            f"[yellow]Incomplete:[/yellow] {t.errors} sample(s) have no score. "
+            "See the results file for the errors."
+        )
+        raise typer.Exit(code=EXIT_INCOMPLETE)

@@ -22,6 +22,8 @@ dependencies = [
     "pyyaml>=6.0",
     "typer>=0.12",
     "jsonschema>=4.23",
+    "anthropic>=2.19.0",
+    "rich>=15.0.0",
 ]
 
 [project.urls]
@@ -54,7 +56,9 @@ src = ["src", "tests"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "PT", "C4", "PL", "N"]
-ignore = ["PLR0913", "PLR2004", "PLR0911", "PLR0912"]
+# PLR091x: CLI commands and result models legitimately take many arguments.
+# RUF001-003: "×" and "–" are used on purpose in user-facing text.
+ignore = ["PLR0911", "PLR0912", "PLR0913", "PLR0917", "PLR2004", "RUF001", "RUF002", "RUF003"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["PLR2004"]

@@ -33,13 +33,24 @@ class _Strict(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
 
+Effort = Literal["low", "medium", "high", "xhigh", "max"]
+
+
 class ProviderConfig(_Strict):
-    """The provider and models under test."""
+    """The provider and models under test.
+
+    There is no ``temperature``: current Claude models reject sampling parameters,
+    and evalsentry handles run-to-run variation by sampling each case several
+    times instead of trying to switch it off. ``max_tokens`` includes the model's
+    thinking tokens, so it is set well above the length of the visible answer.
+    """
 
     name: str = "anthropic"
     models: list[str] = Field(default_factory=lambda: [DEFAULT_MODEL], min_length=1)
-    temperature: float = Field(default=1.0, ge=0.0, le=2.0)
-    max_tokens: int = Field(default=1024, gt=0)
+    effort: Effort | None = Field(default=None, description="Omit to use the model's default.")
+    max_tokens: int = Field(default=4096, gt=0)
+    max_retries: int = Field(default=3, ge=0, description="Retries on transient API errors.")
+    timeout_s: float = Field(default=120.0, gt=0)
 
 
 class JudgeConfig(_Strict):
@@ -47,8 +58,8 @@ class JudgeConfig(_Strict):
 
     provider: str = "anthropic"
     model: str = DEFAULT_MODEL
-    temperature: float = Field(default=0.0, ge=0.0, le=2.0)
-    max_tokens: int = Field(default=512, gt=0)
+    effort: Effort | None = None
+    max_tokens: int = Field(default=2048, gt=0)
     labels: Path | None = Field(
         default=None, description="Human-labelled examples used to check the judge."
     )

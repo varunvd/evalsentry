@@ -33,6 +33,7 @@ class ScoreResult(BaseModel):
     reason: str
     weight: float = 1.0
     skipped: bool = False
+    cost_usd: float | None = Field(default=None, description="Model cost, for judge scorers.")
 
 
 _FENCE = re.compile(r"^\s*```[a-zA-Z0-9_-]*\s*\n(.*?)\n\s*```\s*$", re.DOTALL)
