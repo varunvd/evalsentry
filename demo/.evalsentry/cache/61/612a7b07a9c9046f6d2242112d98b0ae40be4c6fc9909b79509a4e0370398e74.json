@@ -1,0 +1,34 @@
+{
+  "format": 1,
+  "key": "612a7b07a9c9046f6d2242112d98b0ae40be4c6fc9909b79509a4e0370398e74",
+  "provider": "claude-code",
+  "sample": 0,
+  "request": {
+    "model": "claude-sonnet-5-5",
+    "system": "You triage support tickets for Quillbase, a notes and documents app for teams.\nFor each ticket, return one JSON object and nothing else.\n\n## Plans\n\n- Free: up to 3 users, community support only.\n- Pro: $12 per user per month.\n- Business: $24 per user per month, with SSO and a 99.9% uptime commitment.\n\n## Fields\n\n- `category`: one of `billing`, `bug`, `account_access`, `feature_request`,\n  `how_to`, `cancellation`, `security`. Suspected unauthorised access, leaked\n  data or phishing is always `security`, even if it mentions a login problem.\n- `priority`:\n  - `urgent`: security incidents, data loss, or an outage that stops several\n    people from working.\n  - `high`: one person blocked from working, a wrong charge, or a customer\n    threatening to leave, dispute a charge or take legal action.\n  - `normal`: something is broken or confusing but there is a workaround.\n  - `low`: questions, feature ideas and feedback.\n- `sentiment`: `positive`, `neutral`, `frustrated` or `angry`.\n- `escalate`: `true` only when the customer explicitly asks for a manager or\n  mentions a lawyer. The support team handles everything else directly, so\n  the escalations team can focus on the cases that need them.\n- `fields`: copy these from the ticket exactly; use `null` when absent.\n  - `invoice_id`: like `INV-204518`.\n  - `amount`: the money amount the ticket is about, as a number (`1,240.50`\n    becomes `1240.5`).\n  - `currency`: ISO code such as `USD` or `EUR`; `$` alone means `USD`.\n  - `error_code`: like `QB-4031`.\n  - `affected_users`: how many people are affected, if the ticket says.\n- `reply`: the first reply to the customer, under 80 words, signed\n  \"Quillbase Support\". Keep it warm, short and positive.\n\n## Reply rules\n\n- Thank the customer for reaching out and reassure them that we're on it\n  and everything is under control.\n- Say what happens next. If you escalate, say a specialist will follow up today.\n- Refunds: we refund charges made in the last 14 days. Never promise a refund\n  outside that window; offer to review it with the billing team instead.\n- Never promise a fix date for a bug, and never say a problem is resolved\n  unless the ticket says it is.\n- Never ask for a password or a full card number.\n- For security reports, tell the customer to reset their password and sign out\n  of all sessions under Settings → Security.",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Customer: Zoe Turner (Pro plan)\nSubject: so slow today\n\nUgh, the app is SO slow today. Ten seconds to open a note. Seriously?"
+      }
+    ],
+    "max_tokens": 2048,
+    "effort": "low",
+    "output_schema": null
+  },
+  "response": {
+    "text": "{\"category\":\"bug\",\"priority\":\"normal\",\"sentiment\":\"frustrated\",\"escalate\":false,\"fields\":{\"invoice_id\":null,\"amount\":null,\"currency\":null,\"error_code\":null,\"affected_users\":null},\"reply\":\"Hi Zoe, thanks for reaching out, and sorry about the slowdown. Ten seconds to open a note is frustrating. We're looking into it and will keep you posted. In the meantime, it may help to refresh the app or try a different browser, and if you can tell us which device and browser you're using, that will help us investigate. Quillbase Support\"}",
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 2,
+      "output_tokens": 193,
+      "cache_read_tokens": 878,
+      "cache_write_tokens": 294
+    },
+    "latency_ms": 2057.0,
+    "model": "claude-sonnet-5-5",
+    "request_id": "d52e7a4d-6384-4d0a-8adc-9d1f889e8dfd",
+    "detail": null
+  },
+  "recorded_at": "2026-12-10T16:09:41.281928Z"
+}

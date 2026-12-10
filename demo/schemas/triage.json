@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Quillbase ticket triage",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["category", "priority", "sentiment", "escalate", "fields", "reply"],
+  "properties": {
+    "category": {
+      "enum": ["billing", "bug", "account_access", "feature_request", "how_to", "cancellation", "security"]
+    },
+    "priority": { "enum": ["low", "normal", "high", "urgent"] },
+    "sentiment": { "enum": ["positive", "neutral", "frustrated", "angry"] },
+    "escalate": { "type": "boolean" },
+    "fields": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["invoice_id", "amount", "currency", "error_code", "affected_users"],
+      "properties": {
+        "invoice_id": { "type": ["string", "null"], "pattern": "^INV-[0-9]{6}$" },
+        "amount": { "type": ["number", "null"] },
+        "currency": { "type": ["string", "null"], "pattern": "^[A-Z]{3}$" },
+        "error_code": { "type": ["string", "null"] },
+        "affected_users": { "type": ["integer", "null"], "minimum": 1 }
+      }
+    },
+    "reply": { "type": "string", "minLength": 1, "maxLength": 1500 }
+  }
+}

@@ -39,7 +39,13 @@ def _anthropic(max_retries: int, timeout_s: float) -> Provider:
     return AnthropicProvider(max_retries=max_retries, timeout_s=timeout_s)
 
 
-_FACTORIES: dict[str, ProviderFactory] = {"anthropic": _anthropic}
+def _claude_code(max_retries: int, timeout_s: float) -> Provider:
+    from evalsentry.providers.claude_code import ClaudeCodeProvider  # noqa: PLC0415
+
+    return ClaudeCodeProvider(max_retries=max_retries, timeout_s=max(timeout_s, 300.0))
+
+
+_FACTORIES: dict[str, ProviderFactory] = {"anthropic": _anthropic, "claude-code": _claude_code}
 
 
 def register_provider(name: str, factory: ProviderFactory) -> None:

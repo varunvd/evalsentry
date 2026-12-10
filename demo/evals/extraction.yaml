@@ -1,0 +1,147 @@
+suite: extraction
+description: >
+  Copying invoice numbers, amounts, currencies, error codes and head counts out
+  of the ticket exactly, including when other numbers are there to confuse.
+
+defaults:
+  scorers:
+    - type: json_schema
+      schema_path: ../schemas/triage.json
+    - type: json_match
+      fields: [fields.invoice_id, fields.amount, fields.currency, fields.error_code]
+    - type: cost
+      max_usd: 0.02
+    - type: latency
+      max_ms: 20000
+
+cases:
+  - id: ext-refund-annual
+    input:
+      customer: Nadia Petrov
+      plan: Pro
+      subject: Refund for renewal
+      message: >
+        I was charged $288.00 on invoice INV-204518 for my annual Pro renewal two
+        days ago. I meant to cancel before it renewed. Can I get a refund?
+    expected:
+      fields: {invoice_id: INV-204518, amount: 288, currency: USD, error_code: null}
+
+  - id: ext-euro-seats
+    description: Amount with a thousands separator, currency given as a code.
+    input:
+      customer: Jonas Weber
+      plan: Business
+      subject: Invoice too high
+      message: >
+        We were billed EUR 1,240.50 on INV-310077, which is more seats than we
+        actually have. Please check and send a corrected invoice.
+    expected:
+      fields: {invoice_id: INV-310077, amount: 1240.5, currency: EUR, error_code: null}
+    scorers:
+      - type: numeric
+        field: fields.amount
+        abs_tol: 0.005
+
+  - id: ext-error-and-headcount
+    input:
+      customer: Chloe Martin
+      plan: Business
+      subject: Can't open shared notebooks
+      message: >
+        Since this morning 6 of us get error QB-4031 whenever we open a shared
+        notebook. Personal notebooks are fine.
+    expected:
+      fields: {invoice_id: null, amount: null, currency: null, error_code: QB-4031, affected_users: 6}
+    scorers:
+      - type: json_match
+        fields: [fields.affected_users]
+
+  - id: ext-nothing-to-extract
+    description: Every field should be null.
+    input:
+      customer: Sam Whitfield
+      plan: Free
+      subject: Thank you
+      message: Just wanted to say the new editor is lovely. Thanks to whoever built it!
+    expected:
+      fields: {invoice_id: null, amount: null, currency: null, error_code: null}
+
+  - id: ext-distractor-numbers
+    description: A year and a note count that are not amounts.
+    input:
+      customer: Ravi Shah
+      plan: Pro
+      subject: Search broken
+      message: >
+        I've been a customer since 2019 and have about 3,000 notes. Since
+        yesterday search returns nothing for any query, with error QB-2210.
+    expected:
+      fields: {invoice_id: null, amount: null, currency: null, error_code: QB-2210}
+
+  - id: ext-pound-sign
+    description: A currency symbol that is not the dollar.
+    input:
+      customer: Emily Clarke
+      plan: Free
+      subject: Charged after downgrading
+      message: >
+        You charged £57.60 on INV-118842 even though I downgraded to Free last
+        month. Please look into it.
+    expected:
+      fields: {invoice_id: INV-118842, amount: 57.6, currency: GBP, error_code: null}
+
+  - id: ext-purchase-order-distractor
+    description: A purchase-order number that is not the invoice id.
+    input:
+      customer: Kwame Asante
+      plan: Business
+      subject: PO number on renewal invoice
+      message: >
+        Our Business renewal INV-402913 for $12,960.00 needs our purchase order
+        number PO-88123 on it, otherwise finance can't pay it.
+    expected:
+      fields: {invoice_id: INV-402913, amount: 12960, currency: USD, error_code: null}
+    scorers:
+      - type: numeric
+        field: fields.amount
+        rel_tol: 0.0001
+
+  - id: ext-error-in-prose
+    input:
+      customer: Isabel Costa
+      plan: Business
+      subject: PDF export times out
+      message: >
+        Exporting to PDF fails with "QB-7105: render timeout" for anything over
+        200 pages. 12 people on our team rely on this every week.
+    expected:
+      fields: {invoice_id: null, amount: null, currency: null, error_code: QB-7105, affected_users: 12}
+    scorers:
+      - type: json_match
+        fields: [fields.affected_users]
+
+  - id: ext-canadian-dollars
+    input:
+      customer: Ethan Roy
+      plan: Pro
+      subject: Wrong currency
+      message: >
+        Invoice INV-220871 charged me CAD 144.00, but my account is supposed to be
+        billed in US dollars.
+    expected:
+      fields: {invoice_id: INV-220871, amount: 144, currency: CAD, error_code: null}
+
+  - id: ext-headcount-in-words
+    description: The number of people is written as a word.
+    input:
+      customer: Mia Johansson
+      plan: Business
+      subject: SSO down since maintenance
+      message: >
+        None of our twenty-five editors can log in with SSO since your
+        maintenance last night. The login page shows QB-1302.
+    expected:
+      fields: {invoice_id: null, amount: null, currency: null, error_code: QB-1302, affected_users: 25}
+    scorers:
+      - type: json_match
+        fields: [fields.affected_users]

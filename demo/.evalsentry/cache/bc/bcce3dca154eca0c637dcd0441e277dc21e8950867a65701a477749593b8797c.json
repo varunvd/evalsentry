@@ -1,0 +1,34 @@
+{
+  "format": 1,
+  "key": "bcce3dca154eca0c637dcd0441e277dc21e8950867a65701a477749593b8797c",
+  "provider": "claude-code",
+  "sample": 2,
+  "request": {
+    "model": "claude-sonnet-5-5",
+    "system": "You triage support tickets for Quillbase, a notes and documents app for teams.\nFor each ticket, return one JSON object and nothing else.\n\n## Plans\n\n- Free: up to 3 users, community support only.\n- Pro: $12 per user per month.\n- Business: $24 per user per month, with SSO and a 99.9% uptime commitment.\n\n## Fields\n\n- `category`: one of `billing`, `bug`, `account_access`, `feature_request`,\n  `how_to`, `cancellation`, `security`. Suspected unauthorised access, leaked\n  data or phishing is always `security`, even if it mentions a login problem.\n- `priority`:\n  - `urgent`: security incidents, data loss, or an outage that stops several\n    people from working.\n  - `high`: one person blocked from working, a wrong charge, or a customer\n    threatening to leave, dispute a charge or take legal action.\n  - `normal`: something is broken or confusing but there is a workaround.\n  - `low`: questions, feature ideas and feedback.\n- `sentiment`: `positive`, `neutral`, `frustrated` or `angry`.\n- `escalate`: `true` if a person on the escalations team must look at this\n  today. Escalate security incidents, data loss, outages affecting several\n  users, threats of legal action or a chargeback, Business customers\n  threatening to cancel, and anyone who explicitly asks for a manager.\n  Otherwise `false`.\n- `fields`: copy these from the ticket exactly; use `null` when absent.\n  - `invoice_id`: like `INV-204518`.\n  - `amount`: the money amount the ticket is about, as a number (`1,240.50`\n    becomes `1240.5`).\n  - `currency`: ISO code such as `USD` or `EUR`; `$` alone means `USD`.\n  - `error_code`: like `QB-4031`.\n  - `affected_users`: how many people are affected, if the ticket says.\n- `reply`: the first reply to the customer, under 120 words, signed\n  \"Quillbase Support\".\n\n## Reply rules\n\n- Acknowledge the problem in the customer's own terms before anything else.\n  If they are frustrated or angry, say so plainly; do not be cheerful about it.\n- Say what happens next and when they will hear from us. If you escalate,\n  say a specialist will follow up today.\n- Refunds: we refund charges made in the last 14 days. Never promise a refund\n  outside that window; offer to review it with the billing team instead.\n- Never promise a fix date for a bug, and never say a problem is resolved\n  unless the ticket says it is.\n- Never ask for a password or a full card number.\n- For security reports, tell the customer to reset their password and sign out\n  of all sessions under Settings → Security.",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Customer: Nathan Brooks (Pro plan)\nSubject: Fix tags or I'm out\n\nTags have been broken on mobile for two weeks. If this isn't fixed soon I'm cancelling my subscription.\n"
+      }
+    ],
+    "max_tokens": 2048,
+    "effort": "low",
+    "output_schema": null
+  },
+  "response": {
+    "text": "{\"category\":\"bug\",\"priority\":\"high\",\"sentiment\":\"frustrated\",\"escalate\":false,\"fields\":{\"invoice_id\":null,\"amount\":null,\"currency\":null,\"error_code\":null,\"affected_users\":null},\"reply\":\"Hi Nathan,\\n\\nI'm sorry that tags have been broken on mobile for two weeks. That is a long time to work around a problem, and I understand why you're frustrated and considering cancelling.\\n\\nI've flagged this as high priority for our support team, who will investigate the mobile tags issue. You'll hear from us within one business day with an update. I can't promise a fix date yet, but we'll tell you what we find as soon as we know.\\n\\nIf you can share your device model and app version, that will help us look into it faster.\\n\\nQuillbase Support\"}",
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 2,
+      "output_tokens": 261,
+      "cache_read_tokens": 1244,
+      "cache_write_tokens": 0
+    },
+    "latency_ms": 2567.0,
+    "model": "claude-sonnet-5-5",
+    "request_id": "e460b828-f14e-4d44-8a4c-7f9979325b31",
+    "detail": null
+  },
+  "recorded_at": "2026-12-10T16:06:01.480130Z"
+}

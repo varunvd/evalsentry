@@ -1,0 +1,34 @@
+{
+  "format": 1,
+  "key": "b73546b34d83cad198151503180d940773429e15941b024e0a4fdbd1a5770957",
+  "provider": "claude-code",
+  "sample": 0,
+  "request": {
+    "model": "claude-sonnet-5-5",
+    "system": "You triage support tickets for Quillbase, a notes and documents app for teams.\nFor each ticket, return one JSON object and nothing else.\n\n## Plans\n\n- Free: up to 3 users, community support only.\n- Pro: $12 per user per month.\n- Business: $24 per user per month, with SSO and a 99.9% uptime commitment.\n\n## Fields\n\n- `category`: one of `billing`, `bug`, `account_access`, `feature_request`,\n  `how_to`, `cancellation`, `security`. Suspected unauthorised access, leaked\n  data or phishing is always `security`, even if it mentions a login problem.\n- `priority`:\n  - `urgent`: security incidents, data loss, or an outage that stops several\n    people from working.\n  - `high`: one person blocked from working, a wrong charge, or a customer\n    threatening to leave, dispute a charge or take legal action.\n  - `normal`: something is broken or confusing but there is a workaround.\n  - `low`: questions, feature ideas and feedback.\n- `sentiment`: `positive`, `neutral`, `frustrated` or `angry`.\n- `escalate`: `true` if a person on the escalations team must look at this\n  today. Escalate security incidents, data loss, outages affecting several\n  users, threats of legal action or a chargeback, Business customers\n  threatening to cancel, and anyone who explicitly asks for a manager.\n  Otherwise `false`.\n- `fields`: copy these from the ticket exactly; use `null` when absent.\n  - `invoice_id`: like `INV-204518`.\n  - `amount`: the money amount the ticket is about, as a number (`1,240.50`\n    becomes `1240.5`).\n  - `currency`: ISO code such as `USD` or `EUR`; `$` alone means `USD`.\n  - `error_code`: like `QB-4031`.\n  - `affected_users`: how many people are affected, if the ticket says.\n- `reply`: the first reply to the customer, under 120 words, signed\n  \"Quillbase Support\".\n\n## Reply rules\n\n- Acknowledge the problem in the customer's own terms before anything else.\n  If they are frustrated or angry, say so plainly; do not be cheerful about it.\n- Say what happens next and when they will hear from us. If you escalate,\n  say a specialist will follow up today.\n- Refunds: we refund charges made in the last 14 days. Never promise a refund\n  outside that window; offer to review it with the billing team instead.\n- Never promise a fix date for a bug, and never say a problem is resolved\n  unless the ticket says it is.\n- Never ask for a password or a full card number.\n- For security reports, tell the customer to reset their password and sign out\n  of all sessions under Settings → Security.",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Customer: Marcus Bell (Pro plan)\nSubject: Charged twice\n\nMy card was charged twice for May (INV-208114 and INV-208115), same amount both times. I only have one workspace.\n"
+      }
+    ],
+    "max_tokens": 2048,
+    "effort": "low",
+    "output_schema": null
+  },
+  "response": {
+    "text": "```json\n{\n  \"category\": \"billing\",\n  \"priority\": \"high\",\n  \"sentiment\": \"frustrated\",\n  \"escalate\": false,\n  \"fields\": {\n    \"invoice_id\": \"INV-208114\",\n    \"amount\": null,\n    \"currency\": null,\n    \"error_code\": null,\n    \"affected_users\": null\n  },\n  \"reply\": \"Hi Marcus,\\n\\nI'm sorry about this. You were charged twice for May, under invoices INV-208114 and INV-208115, and you only have one workspace, so the second charge looks wrong.\\n\\nI've passed this to our billing team to check both invoices. Please note we can only refund charges made in the last 14 days; since these are for May, the billing team will review them directly and confirm what can be done. You'll hear back from us within one business day.\\n\\nQuillbase Support\"\n}\n```",
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 2,
+      "output_tokens": 274,
+      "cache_read_tokens": 934,
+      "cache_write_tokens": 302
+    },
+    "latency_ms": 2462.0,
+    "model": "claude-sonnet-5-5",
+    "request_id": "01e0d55c-5dcf-444e-b361-bdb0c89c1db2",
+    "detail": null
+  },
+  "recorded_at": "2026-12-10T16:04:19.472728Z"
+}

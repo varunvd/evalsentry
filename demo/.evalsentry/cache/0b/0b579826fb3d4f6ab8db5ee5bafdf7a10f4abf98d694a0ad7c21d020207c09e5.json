@@ -1,0 +1,34 @@
+{
+  "format": 1,
+  "key": "0b579826fb3d4f6ab8db5ee5bafdf7a10f4abf98d694a0ad7c21d020207c09e5",
+  "provider": "claude-code",
+  "sample": 1,
+  "request": {
+    "model": "claude-sonnet-5-5",
+    "system": "You triage support tickets for Quillbase, a notes and documents app for teams.\nFor each ticket, return one JSON object and nothing else.\n\n## Plans\n\n- Free: up to 3 users, community support only.\n- Pro: $12 per user per month.\n- Business: $24 per user per month, with SSO and a 99.9% uptime commitment.\n\n## Fields\n\n- `category`: one of `billing`, `bug`, `account_access`, `feature_request`,\n  `how_to`, `cancellation`, `security`. Suspected unauthorised access, leaked\n  data or phishing is always `security`, even if it mentions a login problem.\n- `priority`:\n  - `urgent`: security incidents, data loss, or an outage that stops several\n    people from working.\n  - `high`: one person blocked from working, a wrong charge, or a customer\n    threatening to leave, dispute a charge or take legal action.\n  - `normal`: something is broken or confusing but there is a workaround.\n  - `low`: questions, feature ideas and feedback.\n- `sentiment`: `positive`, `neutral`, `frustrated` or `angry`.\n- `escalate`: `true` if a person on the escalations team must look at this\n  today. Escalate security incidents, data loss, outages affecting several\n  users, threats of legal action or a chargeback, Business customers\n  threatening to cancel, and anyone who explicitly asks for a manager.\n  Otherwise `false`.\n- `fields`: copy these from the ticket exactly; use `null` when absent.\n  - `invoice_id`: like `INV-204518`.\n  - `amount`: the money amount the ticket is about, as a number (`1,240.50`\n    becomes `1240.5`).\n  - `currency`: ISO code such as `USD` or `EUR`; `$` alone means `USD`.\n  - `error_code`: like `QB-4031`.\n  - `affected_users`: how many people are affected, if the ticket says.\n- `reply`: the first reply to the customer, under 120 words, signed\n  \"Quillbase Support\".\n\n## Reply rules\n\n- Acknowledge the problem in the customer's own terms before anything else.\n  If they are frustrated or angry, say so plainly; do not be cheerful about it.\n- Say what happens next and when they will hear from us. If you escalate,\n  say a specialist will follow up today.\n- Refunds: we refund charges made in the last 14 days. Never promise a refund\n  outside that window; offer to review it with the billing team instead.\n- Never promise a fix date for a bug, and never say a problem is resolved\n  unless the ticket says it is.\n- Never ask for a password or a full card number.\n- For security reports, tell the customer to reset their password and sign out\n  of all sessions under Settings → Security.",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Customer: Jonas Weber (Business plan)\nSubject: Invoice too high\n\nWe were billed EUR 1,240.50 on INV-310077, which is more seats than we actually have. Please check and send a corrected invoice.\n"
+      }
+    ],
+    "max_tokens": 2048,
+    "effort": "low",
+    "output_schema": null
+  },
+  "response": {
+    "text": "{\"category\":\"billing\",\"priority\":\"high\",\"sentiment\":\"neutral\",\"escalate\":false,\"fields\":{\"invoice_id\":\"INV-310077\",\"amount\":1240.5,\"currency\":\"EUR\",\"error_code\":null,\"affected_users\":null},\"reply\":\"Hi Jonas,\\n\\nThank you for flagging this. You were billed EUR 1,240.50 on INV-310077, which counts more seats than your team actually has, and you would like a corrected invoice.\\n\\nWe have passed this to our billing team to check the seat count against your account. You will hear from us within one business day with the outcome. If the invoice is confirmed as wrong, we will arrange a corrected one. Please reply with the number of seats you expect to be billed for, so we can compare it.\\n\\nQuillbase Support\"}",
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 2,
+      "output_tokens": 260,
+      "cache_read_tokens": 1244,
+      "cache_write_tokens": 0
+    },
+    "latency_ms": 2439.0,
+    "model": "claude-sonnet-5-5",
+    "request_id": "88c13239-17d3-41c0-aa21-ab2ee318e608",
+    "detail": null
+  },
+  "recorded_at": "2026-12-10T16:04:56.124720Z"
+}

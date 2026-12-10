@@ -163,3 +163,11 @@ class TestActionFiles:
         step = workflow["jobs"]["evals"]["steps"][-1]
         assert step["uses"] == "./"
         assert step["with"]["offline"] == "true"
+
+
+def test_subscription_runs_are_not_called_spent(baseline: RunResult) -> None:
+    assert baseline.spend_label == "spent"
+    sub = baseline.model_copy(update={"provider": "claude-code"})
+    assert sub.spend_label == "at API prices, not billed"
+    assert "not billed" in render_markdown(compare_runs(sub, baseline, TH), sub)
+    assert "not billed" in render_html(sub)

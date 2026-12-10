@@ -1,0 +1,42 @@
+# evalsentry config for the demo: support-ticket triage for Quillbase, a made-up
+# notes app. Every ticket, name and number in this folder is synthetic.
+version: 1
+
+# Recorded through Claude Code (`claude -p`) on a Claude subscription, not the
+# paid API. Switch both providers to `anthropic` to record with an API key.
+provider:
+  name: claude-code
+  models: [claude-sonnet-5-5]
+  effort: low          # triage is a short, well-specified task
+  max_tokens: 2048
+
+judge:
+  provider: claude-code
+  model: claude-sonnet-5-5
+  effort: medium
+  labels: labels/judge_labels.yaml   # human-labelled answers the judge must agree with
+  min_agreement: 0.6                 # Cohen's kappa needed before judge scores can gate
+  min_examples: 10
+
+prompts:
+  - name: v1
+    path: prompts/triage_v1.md
+
+suites:
+  - path: evals/classification.yaml
+  - path: evals/extraction.yaml
+  - path: evals/escalation.yaml
+  - path: evals/replies.yaml
+
+run:
+  repeats: 3          # 3 samples per case: enough to measure noise (2 is the minimum)
+  concurrency: 8
+  requests_per_minute: 50
+
+thresholds:
+  min_effect: 0.05            # drops smaller than 5 points never fail the check
+  confidence: 0.95
+  max_cost_increase: 0.20
+  max_latency_increase: 0.30
+
+baseline: evalsentry.baseline.json

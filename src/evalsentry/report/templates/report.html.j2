@@ -90,7 +90,7 @@ details.case[open] > summary { border-bottom: 1px solid var(--line); }
   <span>{{ run.created_at.strftime("%Y-%m-%d %H:%M UTC") }}</span>
   {% if run.git_commit %}<span>Commit <code>{{ run.git_commit[:7] }}</code></span>{% endif %}
   <span>{{ run.repeats }} samples per case</span>
-  <span>{{ run.totals.calls }} model calls ({{ run.totals.cache_hits }} cached), ${{ "%.4f"|format(run.totals.spent_usd) }} spent</span>
+  <span>{{ run.totals.calls }} model calls ({{ run.totals.cache_hits }} cached), ${{ "%.4f"|format(run.totals.spent_usd) }} {{ run.spend_label }}</span>
   {% if run.judge_model %}<span>Judge <code>{{ run.judge_model }}</code></span>{% endif %}
 </div>
 

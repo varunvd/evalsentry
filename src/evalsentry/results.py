@@ -106,6 +106,9 @@ class RunTotals(BaseModel):
     errors: int = 0
 
 
+UNBILLED_PROVIDERS = frozenset({"claude-code"})
+
+
 class RunResult(BaseModel):
     format: int = RESULT_FORMAT
     run_id: str
@@ -121,6 +124,11 @@ class RunResult(BaseModel):
     judge_agreement: AgreementReport | None = Field(
         default=None, description="The judge checked against human labels, if configured."
     )
+
+    @property
+    def spend_label(self) -> str:
+        """How to describe ``totals.spent_usd``: subscription providers are not billed."""
+        return "at API prices, not billed" if self.provider in UNBILLED_PROVIDERS else "spent"
 
     def cases_for(self, variant: Variant) -> list[CaseResult]:
         return [c for c in self.cases if c.prompt == variant.prompt and c.model == variant.model]

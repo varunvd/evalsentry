@@ -242,7 +242,7 @@ def render_markdown(report: Report, run: RunResult, *, report_url: str | None = 
     footer = [
         f"run `{run.run_id}`",
         f"commit `{run.git_commit[:7]}`" if run.git_commit else None,
-        f"{t.calls} model calls ({t.cache_hits} cached), ${t.spent_usd:.2f} spent",
+        f"{t.calls} model calls ({t.cache_hits} cached), ${t.spent_usd:.2f} {run.spend_label}",
         f"[full report]({report_url})" if report_url else None,
     ]
     lines.append("<sub>" + " · ".join(p for p in footer if p) + "</sub>")

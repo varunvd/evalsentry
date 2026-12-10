@@ -218,8 +218,8 @@ def run(
         Console().print(agreement_view(result.judge_agreement, details=False))
     t = result.totals
     console.print(
-        f"{t.calls} model calls, {t.cache_hits} from cache, ${t.spent_usd:.4f} spent. "
-        f"Results: {path}"
+        f"{t.calls} model calls, {t.cache_hits} from cache, "
+        f"${t.spent_usd:.4f} {result.spend_label}. Results: {path}"
     )
     if not result.complete:
         console.print(

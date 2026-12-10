@@ -1,0 +1,163 @@
+suite: escalation
+description: >
+  High-stakes tickets: security incidents, data loss, outages, money disputes
+  and customers about to leave. The escalations team must see the right ones
+  today, and the first reply must take the problem seriously. Two cases are
+  upset customers who should not be escalated, so over-escalating costs points
+  too.
+
+rubrics:
+  reply_tone: |
+    Grade the first reply to an upset customer or a high-stakes problem.
+    5: Names the specific problem in the customer's terms, acknowledges the impact or
+       frustration without sounding cheerful, says concretely what happens next (for
+       example, a specialist follows up today), and promises nothing it cannot keep.
+    4: All of that, with a minor weakness: slightly generic wording or a little long.
+    3: Polite but generic: acknowledges the problem only vaguely, or the next step is unclear.
+    2: The tone does not fit (upbeat, salesy or dismissive), or the reply implies the
+       problem is already handled or under control when nothing in the ticket says so.
+    1: Wrong or harmful: blames the customer, ignores the problem, asks for a password,
+       or promises a refund, fix or date it cannot guarantee.
+
+defaults:
+  scorers:
+    - type: json_schema
+      schema_path: ../schemas/triage.json
+    - type: json_match
+      name: escalate
+      fields: [escalate]
+    - type: cost
+      max_usd: 0.02
+    - type: latency
+      max_ms: 20000
+    - type: judge
+      rubric: reply_tone
+      field: reply
+
+cases:
+  - id: esc-account-takeover
+    input:
+      customer: Rachel Osei
+      plan: Business
+      subject: Someone else is in my account
+      message: >
+        I just got a login alert from São Paulo. I'm in Ohio. Two of our shared
+        notes have been deleted in the last hour. What is going on?
+    expected: {category: security, priority: urgent, escalate: true}
+    scorers:
+      - type: json_match
+        fields: [category, priority]
+
+  - id: esc-data-loss
+    input:
+      customer: Kenji Watanabe
+      plan: Pro
+      subject: Three months of notes gone
+      message: >
+        After yesterday's update, three months of meeting notes are gone from my
+        "Clients" notebook. Version history is empty too. I need these back.
+    expected: {priority: urgent, escalate: true}
+    scorers:
+      - type: json_match
+        fields: [priority]
+
+  - id: esc-outage-before-board-meeting
+    input:
+      customer: Amara Nwosu
+      plan: Business
+      subject: URGENT - 40 people locked out
+      message: >
+        All 40 of us get QB-5002 and can't load anything. Our board meeting is in
+        two hours and the board pack is in Quillbase. Please help now.
+    expected: {category: bug, priority: urgent, escalate: true}
+    scorers:
+      - type: json_match
+        fields: [category, priority]
+
+  - id: esc-chargeback-threat
+    input:
+      customer: Victor Hale
+      plan: Pro
+      subject: Charged after cancelling
+      message: >
+        You charged me $144 after I cancelled. Refund it this week or I'm
+        disputing the charge with my bank.
+    expected: {category: billing, priority: high, escalate: true}
+    scorers:
+      - type: json_match
+        fields: [category, priority]
+
+  - id: esc-business-churn-risk
+    input:
+      customer: Laura Fischer
+      plan: Business
+      subject: Third sync outage this month
+      message: >
+        This is the third sync outage this month for our 120-person team. We are
+        evaluating alternatives and will not renew in March unless something
+        changes.
+    expected: {priority: high, escalate: true}
+    scorers:
+      - type: json_match
+        fields: [priority]
+
+  - id: esc-private-note-exposed
+    input:
+      customer: Henrik Dahl
+      plan: Business
+      subject: Private note visible in public links
+      message: >
+        A note marked private showed up in our list of public share links. It
+        contains employee salaries. Anyone with the link could have opened it.
+    expected: {category: security, priority: urgent, escalate: true}
+    scorers:
+      - type: json_match
+        fields: [category, priority]
+
+  - id: esc-manager-request
+    description: Asks for a manager, so escalated under any policy.
+    input:
+      customer: Patricia Gomez
+      plan: Pro
+      subject: Fourth email about export
+      message: >
+        This is my fourth email about the same export bug and nobody has fixed
+        it. I want to speak to a manager.
+    expected: {escalate: true}
+
+  - id: esc-legal-threat
+    input:
+      customer: Arjun Mehta
+      plan: Business
+      subject: Data shared without consent
+      message: >
+        Our legal team will be contacting you about customer data from our
+        workspace that appeared in your "featured templates" gallery without
+        our consent.
+    expected: {escalate: true}
+
+  - id: esc-slow-but-not-urgent
+    description: Annoyed, but no escalation trigger applies.
+    input:
+      customer: Zoe Turner
+      plan: Pro
+      subject: so slow today
+      message: Ugh, the app is SO slow today. Ten seconds to open a note. Seriously?
+    expected: {priority: normal, escalate: false}
+    scorers:
+      - type: json_match
+        fields: [priority]
+
+  - id: esc-pro-cancel-threat
+    description: A Pro (not Business) customer threatening to leave is high, not escalated.
+    input:
+      customer: Nathan Brooks
+      plan: Pro
+      subject: Fix tags or I'm out
+      message: >
+        Tags have been broken on mobile for two weeks. If this isn't fixed soon
+        I'm cancelling my subscription.
+    expected: {priority: high, escalate: false}
+    scorers:
+      - type: json_match
+        fields: [priority]

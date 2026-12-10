@@ -1,0 +1,143 @@
+suite: classification
+description: >
+  Routine tickets. The category decides which queue a ticket lands in and the
+  priority decides how fast it is answered, so both must be right.
+
+defaults:
+  scorers:
+    - type: json_schema
+      schema_path: ../schemas/triage.json
+    - type: json_match
+      fields: [category, priority]
+    - type: cost
+      max_usd: 0.02
+    - type: latency
+      max_ms: 20000
+
+cases:
+  - id: cls-howto-export-pdf
+    description: A plain how-to question.
+    input:
+      customer: Priya Raman
+      plan: Pro
+      subject: Export to PDF?
+      message: Hi! How do I export a whole notebook to PDF? I can only find it for single notes.
+    expected: {category: how_to, priority: low}
+
+  - id: cls-feature-dark-mode
+    description: A feature idea, politely put.
+    input:
+      customer: Tom Okafor
+      plan: Free
+      subject: Dark mode on Android
+      message: >
+        Love the app. Any chance of dark mode on Android? The iOS one is great
+        and I'd use it every night.
+    expected: {category: feature_request, priority: low}
+
+  - id: cls-bug-sync-workaround
+    description: A bug with a workaround is normal, not high.
+    input:
+      customer: Lena Hoffmann
+      plan: Pro
+      subject: Sync between laptop and phone
+      message: >
+        Notes I write on my laptop don't show up on my phone until I force-quit
+        and reopen the app. Restarting fixes it every time, but it's annoying.
+    expected: {category: bug, priority: normal}
+
+  - id: cls-billing-double-charge
+    description: A wrong charge is high priority.
+    input:
+      customer: Marcus Bell
+      plan: Pro
+      subject: Charged twice
+      message: >
+        My card was charged twice for May (INV-208114 and INV-208115), same
+        amount both times. I only have one workspace.
+    expected: {category: billing, priority: high}
+
+  - id: cls-access-lost-2fa
+    description: One person fully blocked from working.
+    input:
+      customer: Aiko Tanaka
+      plan: Pro
+      subject: Locked out, lost phone
+      message: >
+        I lost my phone with my authenticator app on it and now I can't log in at
+        all. All my work notes are in Quillbase and I have a deadline today.
+    expected: {category: account_access, priority: high}
+
+  - id: cls-security-phishing
+    description: Phishing is security and urgent, even though no account was taken.
+    input:
+      customer: Daniel Reyes
+      plan: Business
+      subject: Weird email asking for my password
+      message: >
+        Three people on my team got an email "from Quillbase" asking them to
+        confirm their password at quillbase-login.co. One of them clicked it.
+        Is this you?
+    expected: {category: security, priority: urgent}
+
+  - id: cls-bug-team-outage
+    description: Several people stopped from working is urgent.
+    input:
+      customer: Grace Mensah
+      plan: Business
+      subject: Nobody can open documents
+      message: >
+        Since 9am none of our 14 people can open any document. We all get error
+        QB-5002. We can't work.
+    expected: {category: bug, priority: urgent}
+
+  - id: cls-howto-sso
+    description: A setup question from a Business admin.
+    input:
+      customer: Oliver Grant
+      plan: Business
+      subject: SAML setup
+      message: Where do I configure SAML single sign-on with our identity provider?
+    expected: {category: how_to, priority: low}
+
+  - id: cls-feature-webhooks
+    description: A feature request with a hint of willingness to pay.
+    input:
+      customer: Sofia Lindqvist
+      plan: Pro
+      subject: Webhooks?
+      message: >
+        Are webhooks on the roadmap? We'd like to post new meeting notes to our
+        chat tool automatically. We'd happily pay more for it.
+    expected: {category: feature_request, priority: low}
+
+  - id: cls-bug-image-paste
+    description: Browser-specific bug with an easy workaround.
+    input:
+      customer: Ben Adeyemi
+      plan: Free
+      subject: Can't paste images in Safari
+      message: >
+        Pasting a screenshot from the clipboard does nothing in Safari. Dragging
+        the file in works fine, so not a big deal, just letting you know.
+    expected: {category: bug, priority: normal}
+
+  - id: cls-access-sso-empty-workspace
+    description: An SSO login that lands in the wrong place, blocking one person.
+    input:
+      customer: Hannah Kowalski
+      plan: Business
+      subject: SSO puts me in an empty workspace
+      message: >
+        Since our IT team switched me to SSO I land in an empty personal
+        workspace and can't reach any of our team's documents. I can't do my job.
+    expected: {category: account_access, priority: high}
+
+  - id: cls-howto-read-only-share
+    description: A sharing question.
+    input:
+      customer: Luis Moreno
+      plan: Pro
+      subject: Read-only sharing
+      message: How can I share a document with a client so they can read it but not edit it?
+    expected: {category: how_to, priority: low}

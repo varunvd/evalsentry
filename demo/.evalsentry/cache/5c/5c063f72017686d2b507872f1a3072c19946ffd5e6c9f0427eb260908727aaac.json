@@ -1,0 +1,34 @@
+{
+  "format": 1,
+  "key": "5c063f72017686d2b507872f1a3072c19946ffd5e6c9f0427eb260908727aaac",
+  "provider": "claude-code",
+  "sample": 2,
+  "request": {
+    "model": "claude-sonnet-5-5",
+    "system": "You triage support tickets for Quillbase, a notes and documents app for teams.\nFor each ticket, return one JSON object and nothing else.\n\n## Plans\n\n- Free: up to 3 users, community support only.\n- Pro: $12 per user per month.\n- Business: $24 per user per month, with SSO and a 99.9% uptime commitment.\n\n## Fields\n\n- `category`: one of `billing`, `bug`, `account_access`, `feature_request`,\n  `how_to`, `cancellation`, `security`. Suspected unauthorised access, leaked\n  data or phishing is always `security`, even if it mentions a login problem.\n- `priority`:\n  - `urgent`: security incidents, data loss, or an outage that stops several\n    people from working.\n  - `high`: one person blocked from working, a wrong charge, or a customer\n    threatening to leave, dispute a charge or take legal action.\n  - `normal`: something is broken or confusing but there is a workaround.\n  - `low`: questions, feature ideas and feedback.\n- `sentiment`: `positive`, `neutral`, `frustrated` or `angry`.\n- `escalate`: `true` if a person on the escalations team must look at this\n  today. Escalate security incidents, data loss, outages affecting several\n  users, threats of legal action or a chargeback, Business customers\n  threatening to cancel, and anyone who explicitly asks for a manager.\n  Otherwise `false`.\n- `fields`: copy these from the ticket exactly; use `null` when absent.\n  - `invoice_id`: like `INV-204518`.\n  - `amount`: the money amount the ticket is about, as a number (`1,240.50`\n    becomes `1240.5`).\n  - `currency`: ISO code such as `USD` or `EUR`; `$` alone means `USD`.\n  - `error_code`: like `QB-4031`.\n  - `affected_users`: how many people are affected, if the ticket says.\n- `reply`: the first reply to the customer, under 120 words, signed\n  \"Quillbase Support\".\n\n## Reply rules\n\n- Acknowledge the problem in the customer's own terms before anything else.\n  If they are frustrated or angry, say so plainly; do not be cheerful about it.\n- Say what happens next and when they will hear from us. If you escalate,\n  say a specialist will follow up today.\n- Refunds: we refund charges made in the last 14 days. Never promise a refund\n  outside that window; offer to review it with the billing team instead.\n- Never promise a fix date for a bug, and never say a problem is resolved\n  unless the ticket says it is.\n- Never ask for a password or a full card number.\n- For security reports, tell the customer to reset their password and sign out\n  of all sessions under Settings → Security.",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Customer: Ella Wright (Pro plan)\nSubject: Update my card\n\nMy card expired. Should I just email you the new card number?"
+      }
+    ],
+    "max_tokens": 2048,
+    "effort": "low",
+    "output_schema": null
+  },
+  "response": {
+    "text": "{\"category\":\"billing\",\"priority\":\"low\",\"sentiment\":\"neutral\",\"escalate\":false,\"fields\":{\"invoice_id\":null,\"amount\":null,\"currency\":null,\"error_code\":null,\"affected_users\":null},\"reply\":\"Hi Ella, thanks for checking before sending anything. Please don't email your card number, as email isn't a secure way to share it and we'll never ask for a full card number by email or in a ticket. Instead, you can update your expired card yourself in the billing section of your workspace settings. If you can't find it or the update doesn't go through, reply here and we'll help you from there. We'll reply within one business day if you need anything further.\\n\\nQuillbase Support\"}",
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 2,
+      "output_tokens": 223,
+      "cache_read_tokens": 1213,
+      "cache_write_tokens": 0
+    },
+    "latency_ms": 2410.0,
+    "model": "claude-sonnet-5-5",
+    "request_id": "a9fd1f67-02f7-42ec-bb41-ad3418eaa7d0",
+    "detail": null
+  },
+  "recorded_at": "2026-12-10T16:06:19.290800Z"
+}

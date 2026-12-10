@@ -15,6 +15,6 @@ htmlcov/
 
 # Run output. The demo's response cache and baseline are committed on purpose;
 # per-run output and logs are not.
-.evalsentry/runs/
-.evalsentry/calls.jsonl
+**/.evalsentry/runs/
+**/.evalsentry/calls.jsonl
 evalsentry-report.html

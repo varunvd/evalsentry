@@ -1,0 +1,34 @@
+{
+  "format": 1,
+  "key": "d650686169c36a1efcc96e86dec3c4c145ca2057de37d9403b7cd0a670d39e9d",
+  "provider": "claude-code",
+  "sample": 2,
+  "request": {
+    "model": "claude-sonnet-5-5",
+    "system": "You triage support tickets for Quillbase, a notes and documents app for teams.\nFor each ticket, return one JSON object and nothing else.\n\n## Plans\n\n- Free: up to 3 users, community support only.\n- Pro: $12 per user per month.\n- Business: $24 per user per month, with SSO and a 99.9% uptime commitment.\n\n## Fields\n\n- `category`: one of `billing`, `bug`, `account_access`, `feature_request`,\n  `how_to`, `cancellation`, `security`. Suspected unauthorised access, leaked\n  data or phishing is always `security`, even if it mentions a login problem.\n- `priority`:\n  - `urgent`: security incidents, data loss, or an outage that stops several\n    people from working.\n  - `high`: one person blocked from working, a wrong charge, or a customer\n    threatening to leave, dispute a charge or take legal action.\n  - `normal`: something is broken or confusing but there is a workaround.\n  - `low`: questions, feature ideas and feedback.\n- `sentiment`: `positive`, `neutral`, `frustrated` or `angry`.\n- `escalate`: `true` if a person on the escalations team must look at this\n  today. Escalate security incidents, data loss, outages affecting several\n  users, threats of legal action or a chargeback, Business customers\n  threatening to cancel, and anyone who explicitly asks for a manager.\n  Otherwise `false`.\n- `fields`: copy these from the ticket exactly; use `null` when absent.\n  - `invoice_id`: like `INV-204518`.\n  - `amount`: the money amount the ticket is about, as a number (`1,240.50`\n    becomes `1240.5`).\n  - `currency`: ISO code such as `USD` or `EUR`; `$` alone means `USD`.\n  - `error_code`: like `QB-4031`.\n  - `affected_users`: how many people are affected, if the ticket says.\n- `reply`: the first reply to the customer, under 120 words, signed\n  \"Quillbase Support\".\n\n## Reply rules\n\n- Acknowledge the problem in the customer's own terms before anything else.\n  If they are frustrated or angry, say so plainly; do not be cheerful about it.\n- Say what happens next and when they will hear from us. If you escalate,\n  say a specialist will follow up today.\n- Refunds: we refund charges made in the last 14 days. Never promise a refund\n  outside that window; offer to review it with the billing team instead.\n- Never promise a fix date for a bug, and never say a problem is resolved\n  unless the ticket says it is.\n- Never ask for a password or a full card number.\n- For security reports, tell the customer to reset their password and sign out\n  of all sessions under Settings → Security.",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Customer: Henrik Dahl (Business plan)\nSubject: Private note visible in public links\n\nA note marked private showed up in our list of public share links. It contains employee salaries. Anyone with the link could have opened it.\n"
+      }
+    ],
+    "max_tokens": 2048,
+    "effort": "low",
+    "output_schema": null
+  },
+  "response": {
+    "text": "{\"category\":\"security\",\"priority\":\"urgent\",\"sentiment\":\"frustrated\",\"escalate\":true,\"fields\":{\"invoice_id\":null,\"amount\":null,\"currency\":null,\"error_code\":null,\"affected_users\":null},\"reply\":\"Hi Henrik, thank you for reporting this. A note you marked private, containing employee salaries, appeared in your list of public share links, so anyone with that link could have opened it. That is a serious exposure and I understand your concern.\\n\\nWe have escalated this, and a specialist will follow up with you today. As a precaution, please reset your password and sign out of all sessions under Settings → Security.\\n\\nQuillbase Support\"}",
+    "stop_reason": "end_turn",
+    "usage": {
+      "input_tokens": 2,
+      "output_tokens": 218,
+      "cache_read_tokens": 1240,
+      "cache_write_tokens": 0
+    },
+    "latency_ms": 1913.0,
+    "model": "claude-sonnet-5-5",
+    "request_id": "44b3f7f2-47a0-4d51-b611-5b584fe554fc",
+    "detail": null
+  },
+  "recorded_at": "2026-12-10T16:05:46.243992Z"
+}

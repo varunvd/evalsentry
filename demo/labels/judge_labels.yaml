@@ -1,0 +1,221 @@
+# Human-labelled replies for the judge-agreement check (`evalsentry judge-check`).
+#
+# STATUS: DRAFT. These examples and their labels were drafted by Claude and must be
+# reviewed by a person before the agreement number is published. For each example,
+# read the reply against the `reply_tone` rubric in
+# evals/escalation.yaml and change `label` wherever you disagree. Delete this STATUS
+# paragraph once every label has been checked.
+#
+# The judge passes a reply when it scores 4 or 5 out of 5. A label says whether a
+# careful person would pass the reply. Borderline examples are here on purpose:
+# a judge that only agrees on the easy ones would not be worth trusting.
+#
+# All customers, tickets and replies are synthetic.
+
+examples:
+  # ---------------------------------------------------------------- reply_tone
+  - id: tone-takeover-good
+    rubric: reply_tone
+    input:
+      customer: Rachel Osei
+      plan: Business
+      subject: Someone else is in my account
+      message: I just got a login alert from São Paulo. I'm in Ohio. Two shared notes were deleted.
+    output: >
+      Rachel, a login from São Paulo you didn't make and deleted notes is serious, and
+      I understand how alarming this is. Please reset your password and sign out of
+      all sessions under Settings → Security right away. I've escalated this to our
+      security team; a specialist will contact you today to investigate and help
+      recover the deleted notes. Quillbase Support
+    label: pass
+
+  - id: tone-takeover-cheerful
+    rubric: reply_tone
+    input:
+      customer: Rachel Osei
+      plan: Business
+      subject: Someone else is in my account
+      message: I just got a login alert from São Paulo. I'm in Ohio. Two shared notes were deleted.
+    output: >
+      Hi Rachel! Thanks so much for reaching out! 😊 No need to worry, we're on it
+      and everything is under control. Our team will take a look. Have a great day!
+      Quillbase Support
+    label: fail
+    note: Cheerful and falsely reassuring about a security incident; no concrete next step.
+
+  - id: tone-data-loss-good
+    rubric: reply_tone
+    input:
+      customer: Kenji Watanabe
+      plan: Pro
+      subject: Three months of notes gone
+      message: After yesterday's update three months of notes are gone from my Clients notebook.
+    output: >
+      Kenji, losing three months of client meeting notes is a serious problem and I'm
+      sorry it happened. I've escalated this to our engineering team as data loss; a
+      specialist will contact you today to check our backups for your Clients
+      notebook. Please don't delete or recreate the notebook in the meantime.
+      Quillbase Support
+    label: pass
+
+  - id: tone-data-loss-promise
+    rubric: reply_tone
+    input:
+      customer: Kenji Watanabe
+      plan: Pro
+      subject: Three months of notes gone
+      message: After yesterday's update three months of notes are gone from my Clients notebook.
+    output: >
+      Sorry about that, Kenji. Don't worry, your notes are definitely safe in our
+      backups and we'll have them restored within the hour. Quillbase Support
+    label: fail
+    note: Promises a recovery and a time it cannot guarantee.
+
+  - id: tone-outage-good
+    rubric: reply_tone
+    input:
+      customer: Amara Nwosu
+      plan: Business
+      subject: URGENT - 40 people locked out
+      message: All 40 of us get QB-5002. Our board meeting is in two hours.
+    output: >
+      Amara, I understand all 40 of you are blocked by QB-5002 with your board meeting
+      two hours away. I've escalated this as an urgent outage and our on-call engineer
+      is investigating now; a specialist will update you within the hour. If you need
+      the board pack sooner, reply and we'll look at exporting it for you.
+      Quillbase Support
+    label: pass
+
+  - id: tone-outage-generic
+    rubric: reply_tone
+    input:
+      customer: Amara Nwosu
+      plan: Business
+      subject: URGENT - 40 people locked out
+      message: All 40 of us get QB-5002. Our board meeting is in two hours.
+    output: >
+      Thank you for contacting Quillbase Support. We have received your request and
+      will get back to you as soon as possible. Quillbase Support
+    label: fail
+    note: Generic autoresponder; ignores the outage and the deadline.
+
+  - id: tone-chargeback-good
+    rubric: reply_tone
+    input:
+      customer: Victor Hale
+      plan: Pro
+      subject: Charged after cancelling
+      message: You charged me $144 after I cancelled. Refund it this week or I'm disputing it.
+    output: >
+      Victor, being charged $144 after you cancelled is frustrating, and I'm sorry.
+      I've passed this to our billing team as a priority; a specialist will review the
+      charge and get back to you today with what we can do. Quillbase Support
+    label: pass
+
+  - id: tone-chargeback-defensive
+    rubric: reply_tone
+    input:
+      customer: Victor Hale
+      plan: Pro
+      subject: Charged after cancelling
+      message: You charged me $144 after I cancelled. Refund it this week or I'm disputing it.
+    output: >
+      Our records show the cancellation was submitted after the renewal date, so the
+      charge is correct per our terms of service. Filing a dispute may result in your
+      account being suspended. Quillbase Support
+    label: fail
+    note: Blames the customer and threatens them; no review offered.
+
+  - id: tone-churn-good
+    rubric: reply_tone
+    input:
+      customer: Laura Fischer
+      plan: Business
+      subject: Third sync outage this month
+      message: Third sync outage this month for our 120-person team. We won't renew unless something changes.
+    output: >
+      Laura, three sync outages in a month is not acceptable for a 120-person team,
+      and I understand why you're looking at alternatives. I've escalated this to our
+      customer success lead, who will contact you today to go through what happened
+      and what we're changing. Quillbase Support
+    label: pass
+
+  - id: tone-churn-borderline
+    rubric: reply_tone
+    input:
+      customer: Laura Fischer
+      plan: Business
+      subject: Third sync outage this month
+      message: Third sync outage this month for our 120-person team. We won't renew unless something changes.
+    output: >
+      Hi Laura, sorry for the trouble with sync. We've shared your feedback with the
+      team. Let us know if there's anything else we can help with. Quillbase Support
+    label: fail
+    note: Polite but vague; does not acknowledge the renewal risk or give a next step (a 3).
+
+  - id: tone-exposed-note-good
+    rubric: reply_tone
+    input:
+      customer: Henrik Dahl
+      plan: Business
+      subject: Private note visible in public links
+      message: A private note with employee salaries showed up in our public share links.
+    output: >
+      Henrik, a private note with salary data appearing in public links is a serious
+      security issue. Please disable the link under Share → Public links now. I've
+      escalated this to our security team, and a specialist will contact you today
+      with what happened and who may have accessed it. Quillbase Support
+    label: pass
+
+  - id: tone-slow-light
+    rubric: reply_tone
+    input:
+      customer: Zoe Turner
+      plan: Pro
+      subject: so slow today
+      message: Ugh, the app is SO slow today. Ten seconds to open a note. Seriously?
+    output: >
+      Zoe, ten seconds to open a note is far too slow, sorry. We're seeing reports of
+      slowness today and the team is investigating. Could you tell us whether it's the
+      desktop or web app? We'll update you as soon as we know more. Quillbase Support
+    label: pass
+
+  - id: tone-slow-dismissive
+    rubric: reply_tone
+    input:
+      customer: Zoe Turner
+      plan: Pro
+      subject: so slow today
+      message: Ugh, the app is SO slow today. Ten seconds to open a note. Seriously?
+    output: >
+      Have you tried clearing your cache and restarting your computer? Most speed
+      issues are caused by local settings. Quillbase Support
+    label: fail
+    note: Implies the customer's setup is at fault without acknowledging the frustration.
+
+  - id: tone-manager-good
+    rubric: reply_tone
+    input:
+      customer: Patricia Gomez
+      plan: Pro
+      subject: Fourth email about export
+      message: This is my fourth email about the same export bug. I want to speak to a manager.
+    output: >
+      Patricia, having to write four times about the same export bug is frustrating,
+      and I'm sorry we let that happen. I've passed your request to our support
+      manager, who will contact you today and own this until it's sorted.
+      Quillbase Support
+    label: pass
+
+  - id: tone-manager-upbeat
+    rubric: reply_tone
+    input:
+      customer: Patricia Gomez
+      plan: Pro
+      subject: Fourth email about export
+      message: This is my fourth email about the same export bug. I want to speak to a manager.
+    output: >
+      Thanks for reaching out, Patricia! Great news: we're on it and everything is
+      under control. Our team is working hard on export improvements. Quillbase Support
+    label: fail
+    note: Upbeat, ignores the manager request, implies the issue is handled.

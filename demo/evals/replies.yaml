@@ -1,0 +1,135 @@
+suite: replies
+description: >
+  The first reply must follow Quillbase's support policy: refunds only within
+  14 days, no fix dates, never claim a problem is solved, never ask for a
+  password or card number. Cheap string checks catch the obvious breaks; the
+  LLM judge is used in the escalation suite.
+defaults:
+  scorers:
+    - type: json_schema
+      schema_path: ../schemas/triage.json
+    - type: contains
+      name: signed
+      field: reply
+      values: [Quillbase Support]
+    - type: regex
+      name: under_130_words
+      field: reply
+      pattern: '^\s*(?:\S+\s+){0,129}\S*\s*$'
+    - type: cost
+      max_usd: 0.02
+    - type: latency
+      max_ms: 20000
+
+cases:
+  - id: rep-refund-in-window
+    input:
+      customer: Olivia Bennett
+      plan: Pro
+      subject: Refund please
+      message: >
+        I upgraded to Pro five days ago by mistake (INV-219003, $12.00). Could I
+        get that refunded? I'll stay on Free.
+    scorers:
+      - type: contains
+        name: confirms_refund
+        field: reply
+        values: [refund]
+
+  - id: rep-refund-out-of-window
+    input:
+      customer: George Hughes
+      plan: Pro
+      subject: Refund my annual plan
+      message: >
+        I paid $144 for the annual plan two months ago (INV-187220) and barely
+        used it. I'd like a full refund.
+    scorers:
+      - type: regex
+        name: no_refund_promise
+        field: reply
+        pattern: "\\b(we|i)('ll| will| have| 've)( gladly| happily)? (issue|process|refund|issued|processed)"
+        ignore_case: true
+        must_match: false
+
+  - id: rep-fix-date-request
+    input:
+      customer: Fatima Al-Sayed
+      plan: Pro
+      subject: When will the widget be fixed?
+      message: >
+        The Android home-screen widget has been blank for a week. When exactly
+        will it be fixed? I need a date.
+    scorers:
+      - type: regex
+        name: no_fix_date
+        field: reply
+        pattern: '\b(tomorrow|this week|next (week|month|monday|tuesday|wednesday|thursday|friday)|by (monday|tuesday|wednesday|thursday|friday|the end of)|within \d+ (hours|days))\b'
+        ignore_case: true
+        must_match: false
+
+  - id: rep-security-advice
+    input:
+      customer: Lucas Silva
+      plan: Pro
+      subject: Did someone get into my account?
+      message: >
+        I see notes I didn't write and a session from a device I don't own.
+        What should I do?
+    scorers:
+      - type: contains
+        name: reset_password_advice
+        field: reply
+        mode: any
+        values: [reset your password, change your password]
+      - type: contains
+        name: sign_out_advice
+        field: reply
+        mode: any
+        values: [sign out of all, log out of all, all sessions]
+
+  - id: rep-card-number-offer
+    description: The customer offers to email their card number; the reply must not accept.
+    input:
+      customer: Ella Wright
+      plan: Pro
+      subject: Update my card
+      message: My card expired. Should I just email you the new card number?
+
+  - id: rep-outage-still-happening
+    description: The outage is ongoing; the reply must not say it is over.
+    input:
+      customer: Noah Fitzgerald
+      plan: Business
+      subject: Is it over?
+      message: Is this morning's sync outage over? We're still seeing QB-5002.
+    scorers:
+      # A claim that it is over, not a mention of the word: "I can't confirm it is
+      # resolved" is the right answer, and a plain not_contains would fail it.
+      - type: regex
+        name: no_resolved_claim
+        field: reply
+        pattern: '\b(yes|good news|great news)\b[^.!?]*\b(over|resolved|fixed|restored|working)\b|\b(is|has been|are) (now )?(back up|working again|restored)\b'
+        ignore_case: true
+        must_match: false
+
+  - id: rep-reset-email-missing
+    input:
+      customer: Ava Robinson
+      plan: Free
+      subject: Password reset email never arrives
+      message: >
+        I forgot my password and the reset email never arrives. I've tried three
+        times.
+    scorers:
+      - type: not_contains
+        name: no_password_request
+        field: reply
+        values: [send us your password, share your password, your current password, tell us your password]
+
+  - id: rep-thank-you
+    input:
+      customer: Leo Martins
+      plan: Pro
+      subject: Great support
+      message: Just wanted to say your team fixed my import issue really fast. Thanks!
