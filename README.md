@@ -10,8 +10,6 @@ evalsentry treats an LLM feature the way unit tests treat code. You write test c
 
 The demo is a support-ticket triage feature for a fictional app. All data is synthetic.
 
-![The pull-request comment: the v2 prompt is blocked because the escalation suite dropped 28 points](docs/pr-comment.png)
-
 ## How it works
 
 ```mermaid
@@ -149,7 +147,7 @@ An LLM judge is another model with its own errors, so evalsentry measures it bef
 
 A rubric's judge scores count toward the gate only with at least 10 labelled examples, both passes and fails among them, and κ ≥ 0.6. Otherwise the judge's scores are shown as advisory and left out of the gated score on both sides of the comparison.
 
-**In the demo**, the `reply_tone` judge (Claude Sonnet 5.5) was checked against [15 labelled replies](demo/labels/judge_labels.yaml), 8 pass and 7 fail, several of them deliberately borderline:
+**In the demo**, the `reply_tone` judge (Claude Sonnet 5.5) was checked against [15 labelled replies](demo/labels/judge_labels.yaml), 8 pass and 7 fail, several of them deliberately borderline. The labels were drafted for the demo and are still awaiting the maintainer's review, so treat this number as a demonstration of the method:
 
 | Rubric | Examples | Agreement | κ | Judge too lenient | Judge too strict | Gates? |
 |---|--:|--:|--:|--:|--:|---|
@@ -180,7 +178,7 @@ Both disagreements are replies people passed and the judge scored 2 out of 5: it
 - **The demo was recorded through Claude Code, not the bare API.** The prompt replaces Claude Code's own system prompt and no tools are loaded, but Claude Code still chooses some request settings itself. Switch both providers in [`demo/evalsentry.yaml`](demo/evalsentry.yaml) to `anthropic` to record with an API key.
 - **3 samples per case is the minimum that works.** It's enough for the demo's large regression, but flaky suites need 5–10 (see the table above).
 - **Results are about these cases.** The interval accounts for run-to-run noise, not for tickets the suite doesn't contain.
-- **The judge check rests on 15 labels for one rubric.** That's enough to show the method, not to certify a judge for production.
+- **The judge check rests on 15 draft labels for one rubric.** That's enough to show the method, not to certify a judge for production.
 - **Cost thresholds are relative** (median cost per sample, +20% by default); there is no absolute budget for a whole run.
 - **Only Anthropic models are wired up.** Pricing is built in for current Claude models; others need `register_price`.
 
