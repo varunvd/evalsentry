@@ -74,6 +74,7 @@ class Suite(BaseModel):
     description: str | None = None
     path: Path
     cases: list[Case]
+    rubrics: dict[str, str] = Field(default_factory=dict)
 
 
 class _RawCase(BaseModel):
@@ -177,7 +178,13 @@ def load_suite(path: Path) -> Suite:
                 format_validation_error(e, Path(f"{path} (case {raw_case.id!r})"))
             ) from e
     _check_unique((c.id for c in cases), f"case ids in {path}")
-    return Suite(name=parsed.suite, description=parsed.description, path=path, cases=cases)
+    return Suite(
+        name=parsed.suite,
+        description=parsed.description,
+        path=path,
+        cases=cases,
+        rubrics=parsed.rubrics,
+    )
 
 
 def _check_unique(ids: Iterable[str], what: str) -> None:

@@ -62,8 +62,13 @@ class AnthropicProvider:
         extra: dict[str, Any] = {}
         if request.system:
             extra["system"] = request.system
+        output_config: dict[str, Any] = {}
         if request.effort:
-            extra["output_config"] = {"effort": request.effort}
+            output_config["effort"] = request.effort
+        if request.output_schema:
+            output_config["format"] = {"type": "json_schema", "schema": request.output_schema}
+        if output_config:
+            extra["output_config"] = output_config
         start = time.perf_counter()
         try:
             message = await self._get_client().messages.create(

@@ -19,14 +19,17 @@ from rich.progress import BarColumn, MofNCompleteColumn, Progress, TextColumn, T
 from rich.table import Table
 
 from evalsentry import __version__
+from evalsentry.agreement import check_agreement, load_labels
 from evalsentry.cases import load_suites
 from evalsentry.compare import compare_runs
 from evalsentry.config import DEFAULT_CONFIG_NAME, Config, load_config
 from evalsentry.errors import EvalsentryError
-from evalsentry.report.terminal import comparison_view
+from evalsentry.judge import make_judge
+from evalsentry.report.terminal import agreement_view, comparison_view
 from evalsentry.results import RunResult
-from evalsentry.runner import RunSettings, run_matrix
-from evalsentry.session import make_gateway, select_cases, select_targets
+from evalsentry.runner import ProgressFn, RunSettings, run_matrix
+from evalsentry.scorers.specs import JudgeSpec
+from evalsentry.session import make_gateway, make_judge_gateway, select_cases, select_targets
 
 EXIT_REGRESSION = 1
 EXIT_USAGE = 2
@@ -121,18 +124,43 @@ def _execute(
     offline: bool,
 ) -> RunResult:
     targets = select_targets(cfg, prompts, models)
-    chosen = select_cases(load_suites(cfg), suites, cases)
+    all_suites = load_suites(cfg)
+    chosen = select_cases(all_suites, suites, cases)
     settings = RunSettings(
         repeats=repeats or cfg.run.repeats,
         max_tokens=cfg.provider.max_tokens,
         effort=cfg.provider.effort,
     )
     gateway = make_gateway(cfg, provider_name=cfg.provider.name, offline=offline)
+    uses_judge = any(isinstance(s, JudgeSpec) for c in chosen for s in c.scorers)
+    judge_gateway = make_judge_gateway(cfg, gateway, offline=offline) if uses_judge else None
+    labels = None
+    if uses_judge and cfg.judge.labels is not None:
+        labels = load_labels(cfg.resolve(cfg.judge.labels), all_suites)
+
     total = len(targets) * len(chosen) * settings.repeats
     console.print(
         f"Running {len(chosen)} cases × {settings.repeats} samples × {len(targets)} variant(s) "
         f"= {total} samples" + (" [dim](offline: cached responses only)[/dim]" if offline else "")
     )
+
+    async def go(advance: ProgressFn) -> RunResult:
+        agreement = None
+        if judge_gateway is not None and labels is not None:
+            agreement = await check_agreement(judge_gateway, cfg.judge, *labels)
+        result = await run_matrix(
+            targets=targets,
+            cases=chosen,
+            settings=settings,
+            gateway=gateway,
+            judge=make_judge(judge_gateway, cfg.judge) if judge_gateway else None,
+            judge_model=cfg.judge.model if uses_judge else None,
+            judge_gateway=judge_gateway,
+            progress=advance,
+            root=cfg.root,
+        )
+        return result.model_copy(update={"judge_agreement": agreement})
+
     with Progress(
         TextColumn("[progress.description]{task.description}"),
         BarColumn(),
@@ -142,16 +170,7 @@ def _execute(
         transient=True,
     ) as bar:
         task = bar.add_task("samples", total=total)
-        return asyncio.run(
-            run_matrix(
-                targets=targets,
-                cases=chosen,
-                settings=settings,
-                gateway=gateway,
-                progress=lambda done, _: bar.update(task, completed=done),
-                root=cfg.root,
-            )
-        )
+        return asyncio.run(go(lambda done, _: bar.update(task, completed=done)))
 
 
 @app.command()
@@ -193,6 +212,8 @@ def run(
         shutil.copyfile(path, latest)
 
     Console().print(_summary_table(result))
+    if result.judge_agreement is not None:
+        Console().print(agreement_view(result.judge_agreement, details=False))
     t = result.totals
     console.print(
         f"{t.calls} model calls, {t.cache_hits} from cache, ${t.spent_usd:.4f} spent. "
@@ -234,7 +255,10 @@ def compare(
         cfg = load_config(config)
         current = RunResult.load(run_file or _latest_run(cfg))
         base = RunResult.load(baseline or cfg.resolve(cfg.baseline))
-        report = compare_runs(current, base, cfg.thresholds)
+        trusted = (
+            current.judge_agreement.trusted_scorers if current.judge_agreement else frozenset()
+        )
+        report = compare_runs(current, base, cfg.thresholds, trusted_judges=trusted)
     except EvalsentryError as e:
         raise _fail(e) from e
 
@@ -280,3 +304,28 @@ def baseline_update(
     target = result.save(cfg.resolve(cfg.baseline))
     variants = ", ".join(v.label for v in result.variants)
     console.print(f"Baseline saved to {target} (run {result.run_id}: {variants})")
+
+
+@app.command("judge-check")
+def judge_check(
+    config: ConfigOption = Path(DEFAULT_CONFIG_NAME),
+    offline: Annotated[
+        bool,
+        typer.Option("--offline", envvar="EVALSENTRY_OFFLINE", help="Cached responses only."),
+    ] = False,
+) -> None:
+    """Check the judge against the human-labelled examples, per rubric."""
+    try:
+        cfg = load_config(config)
+        if cfg.judge.labels is None:
+            raise EvalsentryError("set judge.labels in the config to a labelled-examples file")
+        examples, rubrics = load_labels(cfg.resolve(cfg.judge.labels), load_suites(cfg))
+        gateway = make_gateway(cfg, provider_name=cfg.judge.provider, offline=offline)
+        report = asyncio.run(check_agreement(gateway, cfg.judge, examples, rubrics))
+    except EvalsentryError as e:
+        raise _fail(e) from e
+    out = cfg.resolve(cfg.run.output_dir) / "judge-agreement.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(report.model_dump_json(indent=2) + "\n", encoding="utf-8")
+    Console().print(agreement_view(report, details=True))
+    console.print(f"Judge agreement: {out}")

@@ -27,6 +27,13 @@ def make_gateway(cfg: Config, *, provider_name: str, offline: bool) -> Gateway:
     )
 
 
+def make_judge_gateway(cfg: Config, target: Gateway, *, offline: bool) -> Gateway:
+    """The judge shares the target's gateway when both use the same provider."""
+    if cfg.judge.provider == target.provider.name:
+        return target
+    return make_gateway(cfg, provider_name=cfg.judge.provider, offline=offline)
+
+
 def select_targets(
     cfg: Config, prompts: Sequence[str] = (), models: Sequence[str] = ()
 ) -> list[Target]:

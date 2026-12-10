@@ -7,7 +7,7 @@ written to disk; nothing provider-specific leaks out of the provider module.
 
 from __future__ import annotations
 
-from typing import Literal, Protocol
+from typing import Any, Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -31,6 +31,9 @@ class CompletionRequest(BaseModel):
     messages: list[Message] = Field(min_length=1)
     max_tokens: int = Field(gt=0)
     effort: str | None = None
+    output_schema: dict[str, Any] | None = Field(
+        default=None, description="JSON Schema the answer must follow (structured output)."
+    )
 
 
 class Usage(BaseModel):

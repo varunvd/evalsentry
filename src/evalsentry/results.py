@@ -13,6 +13,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from evalsentry.agreement import AgreementReport
 from evalsentry.errors import EvalsentryError
 from evalsentry.scorers.base import ScoreResult
 
@@ -117,6 +118,9 @@ class RunResult(BaseModel):
     variants: list[Variant]
     cases: list[CaseResult]
     totals: RunTotals = Field(default_factory=RunTotals)
+    judge_agreement: AgreementReport | None = Field(
+        default=None, description="The judge checked against human labels, if configured."
+    )
 
     def cases_for(self, variant: Variant) -> list[CaseResult]:
         return [c for c in self.cases if c.prompt == variant.prompt and c.model == variant.model]

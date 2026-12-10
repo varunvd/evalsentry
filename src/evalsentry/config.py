@@ -69,6 +69,9 @@ class JudgeConfig(_Strict):
         le=1.0,
         description="Minimum Cohen's kappa with the human labels for judge scores to gate.",
     )
+    min_examples: int = Field(
+        default=10, ge=1, description="Labelled examples a rubric needs before it can gate."
+    )
 
 
 class PromptConfig(_Strict):

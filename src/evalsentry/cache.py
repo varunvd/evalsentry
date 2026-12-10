@@ -45,7 +45,9 @@ def cache_key(provider: str, request: CompletionRequest, sample: int) -> str:
         "format": CACHE_FORMAT,
         "provider": provider,
         "sample": sample,
-        "request": request.model_dump(mode="json"),
+        # Unset optional fields are left out, so adding a new optional setting
+        # to the request model does not invalidate every recorded response.
+        "request": request.model_dump(mode="json", exclude_none=True),
     }
     canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()

@@ -21,7 +21,7 @@ from pathlib import Path
 from evalsentry import __version__
 from evalsentry.cases import Case
 from evalsentry.errors import EvalsentryError
-from evalsentry.gateway import CacheMissError, Gateway
+from evalsentry.gateway import CacheMissError, CallStats, Gateway
 from evalsentry.prompts import Prompt
 from evalsentry.providers.base import CompletionRequest, Message, ProviderError
 from evalsentry.results import CaseResult, RunResult, RunTotals, SampleResult, Variant
@@ -140,6 +140,7 @@ async def run_matrix(
     gateway: Gateway,
     judge: JudgeFn | None = None,
     judge_model: str | None = None,
+    judge_gateway: Gateway | None = None,
     progress: ProgressFn | None = None,
     root: Path | None = None,
 ) -> RunResult:
@@ -182,7 +183,12 @@ async def run_matrix(
                 )
             )
 
-    stats = gateway.stats
+    gateways = [gateway] if judge_gateway in (None, gateway) else [gateway, judge_gateway]
+    stats = CallStats(
+        calls=sum(g.stats.calls for g in gateways if g is not None),
+        cache_hits=sum(g.stats.cache_hits for g in gateways if g is not None),
+        spent_usd=sum(g.stats.spent_usd for g in gateways if g is not None),
+    )
     return RunResult(
         run_id=datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:6],
         created_at=datetime.now(UTC),

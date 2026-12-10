@@ -152,7 +152,10 @@ class JudgeSpec(_Spec):
     type: Literal["judge"] = "judge"
     rubric: str = Field(min_length=1)
     rubric_name: str | None = None
-    field: str | None = None
+    field: str | None = Field(default=None, description="Judge only this JSON field.")
+    reference: str | None = Field(
+        default=None, description="What a good answer to this case contains, for the judge."
+    )
     pass_score: int = Field(default=4, ge=1, le=5)
     always_run: bool = Field(
         default=False, description="Run even when a cheaper scorer already failed the sample."

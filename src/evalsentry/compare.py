@@ -95,7 +95,9 @@ class Comparison(BaseModel):
     variant: Variant
     baseline_variant: Variant
     prompt_changed: bool
-    exclude_judge: bool = False
+    excluded_judges: list[str] = Field(
+        default_factory=list, description="Judge scorers left out of the score: not trusted."
+    )
     thresholds: ThresholdConfig
     overall: GroupComparison
     suites: list[GroupComparison]
@@ -120,20 +122,22 @@ class Report(BaseModel):
         return all(c.passed for c in self.comparisons)
 
 
-def sample_score(sample: SampleResult, *, exclude_judge: bool) -> float | None:
-    """A sample's score, optionally recomputed without the judge's verdicts."""
-    if sample.score is None or not exclude_judge:
+Trust = frozenset[str] | None
+"""Judge scorer labels allowed to count; None trusts every judge."""
+
+
+def sample_score(sample: SampleResult, trusted: Trust) -> float | None:
+    """A sample's score, recomputed without the verdicts of untrusted judges."""
+    if sample.score is None or trusted is None:
         return sample.score
-    kept = [r for r in sample.scores if r.kind != "judge"]
+    if all(r.kind != "judge" or r.scorer in trusted for r in sample.scores):
+        return sample.score
+    kept = [r for r in sample.scores if r.kind != "judge" or r.scorer in trusted]
     return aggregate(kept)[0] if kept else None
 
 
-def _scores(case: CaseResult, exclude_judge: bool) -> list[float]:
-    return [
-        s
-        for sample in case.samples
-        if (s := sample_score(sample, exclude_judge=exclude_judge)) is not None
-    ]
+def _scores(case: CaseResult, trusted: Trust) -> list[float]:
+    return [s for sample in case.samples if (s := sample_score(sample, trusted)) is not None]
 
 
 def _mean(values: list[float]) -> float | None:
@@ -172,13 +176,13 @@ def _group(
     pairs: list[tuple[CaseResult, CaseResult]],
     total_cases: int,
     th: ThresholdConfig,
-    exclude_judge: bool,
+    trusted: Trust,
 ) -> GroupComparison:
     scored = [
         (bs, cs)
         for b, c in pairs
-        if len(bs := _scores(b, exclude_judge)) >= th.min_samples
-        and len(cs := _scores(c, exclude_judge)) >= th.min_samples
+        if len(bs := _scores(b, trusted)) >= th.min_samples
+        and len(cs := _scores(c, trusted)) >= th.min_samples
     ]
     if not scored:
         return GroupComparison(name=name, cases=total_cases, compared=0, verdict="no data")
@@ -206,12 +210,12 @@ def _case(
     current: CaseResult | None,
     baseline: CaseResult | None,
     th: ThresholdConfig,
-    exclude_judge: bool,
+    trusted: Trust,
 ) -> CaseComparison:
     ref = current or baseline
     assert ref is not None
-    base_scores = _scores(baseline, exclude_judge) if baseline else []
-    cur_scores = _scores(current, exclude_judge) if current else []
+    base_scores = _scores(baseline, trusted) if baseline else []
+    cur_scores = _scores(current, trusted) if current else []
     result = CaseComparison(
         case_id=ref.case_id,
         suite=ref.suite,
@@ -244,6 +248,13 @@ def _case(
     return result.model_copy(update={"verdict": verdict, "change": Interval.of(est)})
 
 
+def _excluded(cases: list[CaseResult], trusted: Trust) -> list[str]:
+    if trusted is None:
+        return []
+    judges = {r.scorer for c in cases for s in c.samples for r in s.scores if r.kind == "judge"}
+    return sorted(judges - trusted)
+
+
 def match_baseline_variant(variant: Variant, baseline: RunResult) -> Variant:
     """The baseline variant to compare ``variant`` with.
 
@@ -271,14 +282,14 @@ def compare_variant(
     baseline: RunResult,
     thresholds: ThresholdConfig,
     *,
-    exclude_judge: bool = False,
+    trusted_judges: Trust = None,
 ) -> Comparison:
     base_variant = match_baseline_variant(variant, baseline)
     current = {c.case_id: c for c in run.cases_for(variant)}
     previous = {c.case_id: c for c in baseline.cases_for(base_variant)}
 
     case_ids = sorted(current.keys() | previous.keys())
-    cases = [_case(current.get(i), previous.get(i), thresholds, exclude_judge) for i in case_ids]
+    cases = [_case(current.get(i), previous.get(i), thresholds, trusted_judges) for i in case_ids]
 
     pairs = [(previous[i], current[i]) for i in case_ids if i in current and i in previous]
     by_suite: dict[str, list[tuple[CaseResult, CaseResult]]] = defaultdict(list)
@@ -288,10 +299,10 @@ def compare_variant(
     for case in current.values():
         totals[case.suite] += 1
     suites = [
-        _group(name, by_suite.get(name, []), totals[name], thresholds, exclude_judge)
+        _group(name, by_suite.get(name, []), totals[name], thresholds, trusted_judges)
         for name in sorted(totals)
     ]
-    overall = _group("all", pairs, len(current), thresholds, exclude_judge)
+    overall = _group("all", pairs, len(current), thresholds, trusted_judges)
 
     failures: list[str] = []
     incomplete = any(c.errors for c in current.values()) or any(c.errors for c in previous.values())
@@ -320,7 +331,7 @@ def compare_variant(
         variant=variant,
         baseline_variant=base_variant,
         prompt_changed=variant.prompt_sha != base_variant.prompt_sha,
-        exclude_judge=exclude_judge,
+        excluded_judges=_excluded([*current.values(), *previous.values()], trusted_judges),
         thresholds=thresholds,
         overall=overall,
         suites=suites,
@@ -335,13 +346,13 @@ def compare_runs(
     baseline: RunResult,
     thresholds: ThresholdConfig,
     *,
-    exclude_judge: bool = False,
+    trusted_judges: Trust = None,
 ) -> Report:
     return Report(
         run_id=run.run_id,
         baseline_run_id=baseline.run_id,
         comparisons=[
-            compare_variant(run, v, baseline, thresholds, exclude_judge=exclude_judge)
+            compare_variant(run, v, baseline, thresholds, trusted_judges=trusted_judges)
             for v in run.variants
         ],
     )

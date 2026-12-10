@@ -167,3 +167,56 @@ def classify(estimate: Estimate, min_effect: float) -> Verdict:
     if estimate.low >= -min_effect and estimate.high <= min_effect:
         return "unchanged"
     return "inconclusive"
+
+
+@dataclass(frozen=True)
+class Confusion:
+    """Judge verdicts against human labels, with "pass" as the positive class."""
+
+    both_pass: int
+    both_fail: int
+    judge_pass_human_fail: int
+    judge_fail_human_pass: int
+
+    @property
+    def n(self) -> int:
+        return (
+            self.both_pass
+            + self.both_fail
+            + self.judge_pass_human_fail
+            + self.judge_fail_human_pass
+        )
+
+    @property
+    def agreement(self) -> float | None:
+        return (self.both_pass + self.both_fail) / self.n if self.n else None
+
+    @classmethod
+    def of(cls, pairs: Sequence[tuple[bool, bool]]) -> Confusion:
+        """``pairs`` are (human_pass, judge_pass)."""
+        return cls(
+            both_pass=sum(1 for h, j in pairs if h and j),
+            both_fail=sum(1 for h, j in pairs if not h and not j),
+            judge_pass_human_fail=sum(1 for h, j in pairs if not h and j),
+            judge_fail_human_pass=sum(1 for h, j in pairs if h and not j),
+        )
+
+
+def cohen_kappa(c: Confusion) -> float | None:
+    """Agreement corrected for chance: 1 is perfect, 0 is what guessing gets.
+
+    Raw agreement flatters a judge when most labels are the same: if 90% of
+    answers are good, a judge that always says "pass" agrees 90% of the time and
+    has a kappa of 0. Returns None when chance agreement is total (every label
+    and every verdict the same), where kappa is undefined.
+    """
+    n = c.n
+    if n == 0:
+        return None
+    observed = (c.both_pass + c.both_fail) / n
+    human_pass = (c.both_pass + c.judge_fail_human_pass) / n
+    judge_pass = (c.both_pass + c.judge_pass_human_fail) / n
+    expected = human_pass * judge_pass + (1 - human_pass) * (1 - judge_pass)
+    if expected == 1:
+        return None
+    return (observed - expected) / (1 - expected)

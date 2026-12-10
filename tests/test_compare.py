@@ -138,10 +138,15 @@ class TestJudgeExclusion:
         run = make_run(cases, judge=dict.fromkeys(cases, FAIL5))
         with_judge = compare_variant(run, run.variants[0], base, TH)
         assert with_judge.overall.verdict == "regressed"
-        without = compare_variant(run, run.variants[0], base, TH, exclude_judge=True)
+        without = compare_variant(run, run.variants[0], base, TH, trusted_judges=frozenset())
         assert without.overall.verdict == "unchanged"
         assert without.passed
-        assert without.exclude_judge
+        assert without.excluded_judges == ["judge"]
+        trusted = compare_variant(
+            run, run.variants[0], base, TH, trusted_judges=frozenset({"judge"})
+        )
+        assert trusted.overall.verdict == "regressed"
+        assert trusted.excluded_judges == []
 
 
 class TestVariantMatching:

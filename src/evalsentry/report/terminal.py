@@ -6,6 +6,7 @@ from rich.console import Group
 from rich.table import Table
 from rich.text import Text
 
+from evalsentry.agreement import AgreementReport
 from evalsentry.compare import Comparison, GroupComparison, Interval, MetricChange
 
 VERDICT_STYLE = {
@@ -60,8 +61,10 @@ def comparison_view(comp: Comparison) -> Group:
     )
     if comp.prompt_changed:
         header.append("  (prompt text changed)", style="dim")
-    if comp.exclude_judge:
-        header.append("  (judge scores excluded)", style="yellow")
+    if comp.excluded_judges:
+        header.append(
+            f"  (advisory, not gating: {', '.join(comp.excluded_judges)})", style="yellow"
+        )
 
     suites = Table(show_edge=False, header_style="bold")
     interval = f"{comp.thresholds.confidence:.0%} interval"
@@ -126,4 +129,47 @@ def comparison_view(comp: Comparison) -> Group:
     else:
         parts.append(Text("FAIL:", style="bold red"))
         parts.extend(Text(f"  - {reason}", style="red") for reason in comp.failures)
+    return Group(*parts)
+
+
+def agreement_view(report: AgreementReport, *, details: bool) -> Group:
+    """The judge-agreement check: per rubric, and the disagreements when asked."""
+    table = Table(
+        show_edge=False,
+        header_style="bold",
+        title=f"Judge ({report.judge_model}) vs human labels",
+        title_justify="left",
+    )
+    for col in ("Rubric", "Examples", "Agreement", "Kappa", "Too lenient", "Too strict"):
+        table.add_column(col, justify="left" if col == "Rubric" else "right")
+    table.add_column("Gates?")
+    for r in [*report.rubrics, report.overall]:
+        if r is report.overall:
+            table.add_section()
+        gates: Text | str = (
+            ""
+            if r is report.overall
+            else Text("yes", style="green")
+            if r.trusted
+            else Text(f"no: {r.reason}", style="yellow")
+        )
+        table.add_row(
+            Text(r.rubric, style="bold" if r is report.overall else ""),
+            str(r.scored),
+            pct(r.agreement),
+            "–" if r.kappa is None else f"{r.kappa:.2f}",
+            str(r.judge_too_lenient),
+            str(r.judge_too_strict),
+            gates,
+        )
+    parts: list[Table | Text] = [table]
+    if details:
+        wrong = [v for v in report.examples if v.agree is False]
+        if wrong:
+            parts.append(Text("Disagreements:", style="bold"))
+            for v in wrong:
+                human = "pass" if v.human_pass else "fail"
+                parts.append(
+                    Text(f"  {v.id} ({v.rubric}): people said {human}; judge: {v.judge_reason}")
+                )
     return Group(*parts)
