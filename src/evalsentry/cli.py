@@ -20,8 +20,10 @@ from rich.table import Table
 
 from evalsentry import __version__
 from evalsentry.cases import load_suites
+from evalsentry.compare import compare_runs
 from evalsentry.config import DEFAULT_CONFIG_NAME, Config, load_config
 from evalsentry.errors import EvalsentryError
+from evalsentry.report.terminal import comparison_view
 from evalsentry.results import RunResult
 from evalsentry.runner import RunSettings, run_matrix
 from evalsentry.session import make_gateway, select_cases, select_targets
@@ -202,3 +204,79 @@ def run(
             "See the results file for the errors."
         )
         raise typer.Exit(code=EXIT_INCOMPLETE)
+
+
+def _latest_run(cfg: Config) -> Path:
+    return cfg.resolve(cfg.run.output_dir) / "latest.json"
+
+
+RunOption = Annotated[
+    Path | None,
+    typer.Option("--run", "-r", help="Results file to use. Default: the latest run."),
+]
+
+
+@app.command()
+def compare(
+    config: ConfigOption = Path(DEFAULT_CONFIG_NAME),
+    baseline: Annotated[
+        Path | None,
+        typer.Option("--baseline", "-b", help="Baseline file. Default: `baseline` in the config."),
+    ] = None,
+    run_file: RunOption = None,
+    output: Annotated[
+        Path | None,
+        typer.Option("--output", "-o", help="Where to write the comparison JSON."),
+    ] = None,
+) -> None:
+    """Compare a run with the baseline. Exits 1 if quality, cost or speed regressed."""
+    try:
+        cfg = load_config(config)
+        current = RunResult.load(run_file or _latest_run(cfg))
+        base = RunResult.load(baseline or cfg.resolve(cfg.baseline))
+        report = compare_runs(current, base, cfg.thresholds)
+    except EvalsentryError as e:
+        raise _fail(e) from e
+
+    out = output or cfg.resolve(cfg.run.output_dir) / "comparison.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(report.model_dump_json(indent=2) + "\n", encoding="utf-8")
+
+    stdout = Console()
+    for comparison in report.comparisons:
+        stdout.print(comparison_view(comparison))
+        stdout.print()
+    console.print(f"Comparison: {out}")
+    if any(c.incomplete for c in report.comparisons):
+        raise typer.Exit(code=EXIT_INCOMPLETE)
+    if not report.passed:
+        raise typer.Exit(code=EXIT_REGRESSION)
+
+
+baseline_app = typer.Typer(help="Manage the saved baseline.", no_args_is_help=True)
+app.add_typer(baseline_app, name="baseline")
+
+
+@baseline_app.command("update")
+def baseline_update(
+    config: ConfigOption = Path(DEFAULT_CONFIG_NAME),
+    run_file: RunOption = None,
+    force: Annotated[
+        bool, typer.Option("--force", help="Save even if some samples have no score.")
+    ] = False,
+) -> None:
+    """Save a run (the latest by default) as the new baseline."""
+    try:
+        cfg = load_config(config)
+        result = RunResult.load(run_file or _latest_run(cfg))
+    except EvalsentryError as e:
+        raise _fail(e) from e
+    if not result.complete and not force:
+        console.print(
+            f"[red]error:[/red] run {result.run_id} has {result.totals.errors} unscored "
+            "sample(s); a baseline with gaps would hide regressions. Re-run, or pass --force."
+        )
+        raise typer.Exit(code=EXIT_INCOMPLETE)
+    target = result.save(cfg.resolve(cfg.baseline))
+    variants = ", ".join(v.label for v in result.variants)
+    console.print(f"Baseline saved to {target} (run {result.run_id}: {variants})")

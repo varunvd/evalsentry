@@ -105,6 +105,11 @@ class ThresholdConfig(_Strict):
     max_latency_increase: float = Field(
         default=0.30, ge=0.0, description="Allowed relative rise in median latency per case."
     )
+    min_samples: int = Field(
+        default=3,
+        ge=2,
+        description="Scored samples a case needs on both sides to count towards a verdict.",
+    )
     bootstrap_samples: int = Field(default=10_000, ge=100)
     seed: int = 0
 
