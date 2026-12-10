@@ -179,7 +179,12 @@ def _execute(
 def run(
     config: ConfigOption = Path(DEFAULT_CONFIG_NAME),
     prompt: Annotated[
-        list[str] | None, typer.Option("--prompt", "-p", help="Prompt version(s) to run.")
+        list[str] | None,
+        typer.Option(
+            "--prompt",
+            "-p",
+            help="Prompt(s) to run: a name from the config, or NAME=PATH for another file.",
+        ),
     ] = None,
     model: Annotated[list[str] | None, typer.Option("--model", "-m", help="Model(s).")] = None,
     suite: Annotated[list[str] | None, typer.Option("--suite", "-s", help="Suite(s).")] = None,

@@ -171,3 +171,16 @@ def test_subscription_runs_are_not_called_spent(baseline: RunResult) -> None:
     assert sub.spend_label == "at API prices, not billed"
     assert "not billed" in render_markdown(compare_runs(sub, baseline, TH), sub)
     assert "not billed" in render_html(sub)
+
+
+def test_multi_variant_headline_names_the_regression(baseline: RunResult) -> None:
+    two = make_run(broken_cases(), prompt="v2", sha="bbb", run_id="two")
+    good = make_run(base_cases(), run_id="one")
+    two.variants = [*good.variants, *two.variants]
+    two.cases = [*good.cases, *two.cases]
+    report = compare_runs(two, baseline, TH)
+    md = render_markdown(report, two)
+    assert "## ❌ evalsentry: `v2 @ claude-sonnet-5-5` regressed in `angry`" in md
+    # The failing variant is shown first.
+    assert md.index("### `v2 @") < md.index("### `v1 @")
+    assert "angry: score −37.5 points" in md

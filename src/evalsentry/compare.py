@@ -280,6 +280,11 @@ def match_baseline_variant(variant: Variant, baseline: RunResult) -> Variant:
     )
 
 
+def _signed(value: float, spec: str) -> str:
+    """A signed number with a true minus sign, as in the report tables."""
+    return format(value, "+" + spec).replace("-", "−")
+
+
 def compare_variant(
     run: RunResult,
     variant: Variant,
@@ -321,13 +326,14 @@ def compare_variant(
         if group.verdict == "regressed" and group.change is not None:
             ch = group.change
             failures.append(
-                f"{group.name}: score {ch.value * 100:+.1f} points ({thresholds.confidence:.0%} "
-                f"interval {ch.low * 100:+.1f} to {ch.high * 100:+.1f})"
+                f"{group.name}: score {_signed(ch.value * 100, '.1f')} points "
+                f"({thresholds.confidence:.0%} interval {_signed(ch.low * 100, '.1f')} "
+                f"to {_signed(ch.high * 100, '.1f')})"
             )
     for metric in (overall.cost, overall.latency):
         if metric is not None and metric.regressed and metric.change is not None:
             failures.append(
-                f"{metric.metric}: median {metric.change.value * 100:+.0f}% "
+                f"{metric.metric}: median {_signed(metric.change.value * 100, '.0f')}% "
                 f"(limit +{metric.limit * 100:.0f}%)"
             )
 

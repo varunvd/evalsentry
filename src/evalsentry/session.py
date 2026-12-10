@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from pathlib import Path
 
 from evalsentry.cache import ResponseCache
 from evalsentry.cases import Case, Suite
@@ -37,14 +38,27 @@ def make_judge_gateway(cfg: Config, target: Gateway, *, offline: bool) -> Gatewa
 def select_targets(
     cfg: Config, prompts: Sequence[str] = (), models: Sequence[str] = ()
 ) -> list[Target]:
-    """The run matrix: chosen prompts × chosen models (all from the config by default)."""
-    chosen_prompts = [cfg.prompt(name) for name in prompts] if prompts else cfg.prompts
+    """The run matrix: chosen prompts × chosen models (all from the config by default).
+
+    A prompt is a name from the config, or ``NAME=PATH`` for a prompt file that is
+    not in the config (a candidate to try out), with PATH relative to the current
+    directory.
+    """
+    chosen: list[tuple[str, Path]] = []
+    for spec in prompts:
+        name, sep, path = spec.partition("=")
+        if sep:
+            if not name or not path:
+                raise ConfigError(f"--prompt {spec!r}: expected NAME=PATH")
+            chosen.append((name, Path(path).resolve()))
+        else:
+            chosen.append((name, cfg.resolve(cfg.prompt(name).path)))
+    if not prompts:
+        chosen = [(p.name, cfg.resolve(p.path)) for p in cfg.prompts]
+    if dupes := sorted({n for n, _ in chosen if [m for m, _ in chosen].count(n) > 1}):
+        raise ConfigError(f"prompt name(s) used twice: {', '.join(dupes)}")
     chosen_models = list(models) or cfg.provider.models
-    return [
-        load_target(p.name, cfg.resolve(p.path), model)
-        for p in chosen_prompts
-        for model in chosen_models
-    ]
+    return [load_target(name, path, model) for name, path in chosen for model in chosen_models]
 
 
 def select_cases(

@@ -117,3 +117,20 @@ def test_unknown_suite(project: Path) -> None:
     result = runner.invoke(app, ["run", "-c", str(project / "evalsentry.yaml"), "-s", "nope"])
     assert result.exit_code == 2
     assert "unknown suite" in result.stderr
+
+
+def test_prompt_file_not_in_config(project: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    (project / "candidate.md").write_text("<!-- system -->\nTriage, v2.\n<!-- user -->\n{{ticket}}")
+    monkeypatch.chdir(project)
+    cfg = str(project / "evalsentry.yaml")
+    result = runner.invoke(app, ["run", "-c", cfg, "-p", "v1", "-p", "v2=candidate.md"])
+    assert result.exit_code == 0, result.output
+    run = RunResult.load(project / ".evalsentry" / "runs" / "latest.json")
+    assert [v.prompt for v in run.variants] == ["v1", "v2"]
+    assert run.variants[0].prompt_sha != run.variants[1].prompt_sha
+
+    bad = runner.invoke(app, ["run", "-c", cfg, "-p", "=candidate.md"])
+    assert bad.exit_code == 2
+    assert "expected NAME=PATH" in bad.output
+    twice = runner.invoke(app, ["run", "-c", cfg, "-p", "v1", "-p", "v1=candidate.md"])
+    assert "used twice" in twice.output

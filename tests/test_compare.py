@@ -54,7 +54,7 @@ class TestGate:
         assert angry.verdict == "regressed"
         assert angry.change is not None
         assert angry.change.value == pytest.approx(-0.3)
-        assert any(f.startswith("angry: score -30.0 points") for f in comp.failures)
+        assert any(f.startswith("angry: score −30.0 points") for f in comp.failures)
         worse = sorted(c.case_id for c in comp.cases if c.verdict == "worse")
         assert worse == ["angry-0", "angry-1", "angry-2"]
         assert comp.prompt_changed

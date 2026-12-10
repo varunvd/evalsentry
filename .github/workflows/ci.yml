@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Lint, types, tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - run: uv sync --locked
+      - name: Ruff
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+      - name: Mypy
+        run: uv run mypy
+      - name: Tests
+        run: uv run pytest -q
+
+  demo:
+    name: Demo replay (no API key)
+    runs-on: ubuntu-latest
+    env:
+      # Replay only: a missing recording fails the run instead of calling a model,
+      # and there is no Claude binary or API key to call one with.
+      EVALSENTRY_OFFLINE: "1"
+      EVALSENTRY_CLAUDE_BIN: /nonexistent/claude
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - run: uv sync --locked
+      - name: v1 matches its baseline
+        run: |
+          uv run evalsentry run -c demo/evalsentry.yaml
+          uv run evalsentry compare -c demo/evalsentry.yaml
+      - name: v2 is caught
+        run: |
+          sed 's#prompts/triage_v1.md#prompts/triage_v2.md#; s#name: v1#name: v2#' \
+            demo/evalsentry.yaml > demo/ci-v2.yaml
+          uv run evalsentry run -c demo/ci-v2.yaml
+          if uv run evalsentry compare -c demo/ci-v2.yaml; then
+            echo "::error::v2 should have been caught as a regression"
+            exit 1
+          fi
+          echo "v2 caught, as expected."
+      - name: HTML report
+        if: always()
+        run: uv run evalsentry report -c demo/evalsentry.yaml -o evalsentry-report.html
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: demo-report
+          path: evalsentry-report.html

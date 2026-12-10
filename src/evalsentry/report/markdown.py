@@ -217,16 +217,27 @@ resampling every case's own samples 10,000 times.
 </details>"""
 
 
+def _multi_headline(comparisons: list[Comparison]) -> str:
+    failed = [c for c in comparisons if not c.passed]
+    if not failed:
+        return f"## ✅ evalsentry: no regression in {len(comparisons)} variants"
+    parts = []
+    for comp in failed:
+        regressed = [s.name for s in comp.suites if s.verdict == "regressed"]
+        where = f" in {', '.join(f'`{n}`' for n in regressed)}" if regressed else ""
+        parts.append(f"`{esc(comp.variant.label)}` regressed{where}")
+    return "## ❌ evalsentry: " + "; ".join(parts)
+
+
 def render_markdown(report: Report, run: RunResult, *, report_url: str | None = None) -> str:
     multi = len(report.comparisons) > 1
     lines = [MARKER]
+    comparisons = report.comparisons
     if multi:
-        failed = [c for c in report.comparisons if not c.passed]
-        lines += [
-            "## ❌ evalsentry: regression" if failed else "## ✅ evalsentry: no regression",
-            "",
-        ]
-    for comp in report.comparisons:
+        # Failing variants first: they are what the reviewer needs to see.
+        comparisons = sorted(comparisons, key=lambda c: c.passed)
+        lines += [_multi_headline(comparisons), ""]
+    for comp in comparisons:
         lines += _comparison(comp, run, multi)
     th = report.comparisons[0].thresholds if report.comparisons else None
     if th is not None:
