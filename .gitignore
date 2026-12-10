@@ -1,0 +1,20 @@
+__pycache__/
+*.py[cod]
+.venv/
+dist/
+build/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+.env
+.DS_Store
+
+# Run output. The demo's response cache and baseline are committed on purpose;
+# per-run output and logs are not.
+.evalsentry/runs/
+.evalsentry/calls.jsonl
+evalsentry-report.html
